@@ -7,6 +7,7 @@ import { canPark, resolveRowShelf, rowParkSignals } from "./lifecycle";
 import { threadTreeIds } from "./thread-tree";
 import { shelfRowIds } from "./inbox";
 import { runThreadTasks } from "./thread-tasks";
+import { createPendingSnoozes } from "./server-pending-snooze";
 
 /** One-time data repairs that need bb's thread tree, which SQL cannot see. */
 export const LIFECYCLE_BACKFILLS_MIGRATION = `CREATE TABLE IF NOT EXISTS lifecycle_backfills (
@@ -29,6 +30,7 @@ export interface StoredLifecycleRow {
   snoozedAt: number | null;
   continueMessageId?: string;
   returnToken?: string;
+  snoozePending?: boolean;
 }
 interface LifecycleDbRow {
   thread_id: string;
@@ -39,10 +41,11 @@ interface LifecycleDbRow {
   snoozed_at: number | null;
   continue_message_id: string | null;
   return_token: string | null;
+  snooze_pending: number;
 }
 
 const selectLifecycle = `SELECT thread_id, settled_at, settled_override,
-                         snoozed_until, snoozed_at, parked_at, continue_message_id, return_token
+                         snoozed_until, snoozed_at, snooze_pending, parked_at, continue_message_id, return_token
                     FROM thread_lifecycle`;
 
 function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
@@ -53,6 +56,7 @@ function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
     settledOverride: row.settled_override,
     snoozedUntil: row.snoozed_until,
     snoozedAt: row.snoozed_at,
+    snoozePending: row.snooze_pending === 1,
     ...(row.return_token !== null && { returnToken: row.return_token }),
     ...(row.continue_message_id !== null && { continueMessageId: row.continue_message_id }),
   };
@@ -72,13 +76,14 @@ export function createServerLifecycle(ctx: ServerContext) {
     ctx.db
       .prepare(
         `INSERT INTO thread_lifecycle
-         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, parked_at, continue_message_id, return_token)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, snooze_pending, parked_at, continue_message_id, return_token)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(thread_id) DO UPDATE SET
          settled_at = excluded.settled_at,
          settled_override = excluded.settled_override,
          snoozed_until = excluded.snoozed_until,
          snoozed_at = excluded.snoozed_at,
+         snooze_pending = excluded.snooze_pending,
          parked_at = excluded.parked_at,
          continue_message_id = excluded.continue_message_id,
          return_token = excluded.return_token`,
@@ -89,6 +94,7 @@ export function createServerLifecycle(ctx: ServerContext) {
         row.settledOverride,
         row.snoozedUntil,
         row.snoozedAt,
+        row.snoozePending ? 1 : 0,
         row.parkedAt ?? null,
         row.continueMessageId ?? null,
         row.returnToken ?? null,
@@ -149,6 +155,8 @@ export function createServerLifecycle(ctx: ServerContext) {
     ctx.bb.rpc.experimental_invalidate([LIFECYCLE_TAG]);
     return true;
   };
+
+  const pendingSnoozes = createPendingSnoozes(ctx, { readOne, clear, publishLifecycleChanges });
 
   const sameLifecycle = (left: StoredLifecycleRow | null, right: StoredLifecycleRow | null) =>
     JSON.stringify(left) === JSON.stringify(right);
@@ -469,6 +477,7 @@ export function createServerLifecycle(ctx: ServerContext) {
     clear,
     acknowledgeReturn,
     clearSettlingState,
+    ...pendingSnoozes,
     sameLifecycle,
     wakeAncestors,
     withThreadChanges,
