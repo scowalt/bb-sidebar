@@ -16,6 +16,7 @@ import type { createTitleRegenerator } from "./regenerate-title";
 import { SIDEBAR_SETTINGS_CHANNEL } from "./contract";
 import { PortDiscoveryUnsupportedError } from "./port-scan-contract";
 import { INBOX_ORDER_TAG, SIDEBAR_SETTINGS_TAG } from "./rpc-tags";
+import { isTurnInFlight } from "./lifecycle";
 
 const CATALOG_TTL_MS = 5 * 60_000;
 
@@ -42,6 +43,8 @@ export function createServerHandlers(
   const { guards } = lifecycle;
   const { readOne, readAll, withPinParentChange, write, clear, readInboxOrder, replaceInboxOrder, wakeAncestors } =
     lifecycle;
+  const { loadPolicyThread, startPendingSnooze, dropPendingSnooze } = lifecycle;
+  const loadThreadTurn = (threadId: string) => loadPolicyThread(threadId, true).catch(() => undefined);
 
   // Keep the prior Active override and any unopened return with the toast's
   // revision. Undo must never recreate an earlier wait or scheduled message.
@@ -258,6 +261,11 @@ export function createServerHandlers(
       return { ok: true, revision: guards.remember(threadId) };
     },
     async snooze({ threadId, snoozedUntil, expectedRevision }) {
+      // An agent snoozing its own thread does so mid-turn, and the turn's
+      // final reply would wake the thread at once. Start that snooze when the
+      // turn ends instead.
+      const before = await loadThreadTurn(threadId);
+      const pending = before !== undefined && isTurnInFlight(before.status);
       guards.check(threadId, expectedRevision);
       const previousActive = activeSnapshot(threadId);
       const now = Date.now();
@@ -267,9 +275,15 @@ export function createServerHandlers(
         settledOverride: null,
         snoozedUntil,
         snoozedAt: now,
+        snoozePending: pending,
       });
       // Capture the revision before cleanup yields to another shelf change.
       const revision = guards.snoozeRevision(threadId, previousActive);
+      // The turn may have ended before the write, too early for its idle or
+      // failed event to find this snooze.
+      const after = pending ? await loadThreadTurn(threadId) : undefined;
+      if (after?.status === "error") dropPendingSnooze(threadId);
+      else if (after && !isTurnInFlight(after.status)) startPendingSnooze(after);
       return { ok: true, revision, reclaim: await reclaimShelvedThread(threadId) };
     },
     async unsnooze({ threadId, expectedRevision, undo }) {

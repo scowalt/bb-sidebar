@@ -124,6 +124,7 @@ export function createServerPolicy(
               snoozedUntil: row?.snoozedUntil ?? null,
               snoozedAt: row?.snoozedAt ?? null,
               continueMessageId: row?.continueMessageId,
+              snoozePending: row?.snoozePending ?? false,
             },
             false,
           );
