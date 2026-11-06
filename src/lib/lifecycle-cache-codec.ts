@@ -25,6 +25,7 @@ export function decodeLifecycleRows(input: unknown): ReadonlyMap<string, ThreadL
       (row.returnToken !== undefined && typeof row.returnToken !== "string") ||
       (row.revision !== undefined && typeof row.revision !== "string") ||
       (row.continueMessageId !== undefined && typeof row.continueMessageId !== "string") ||
+      (row.snoozePending !== undefined && typeof row.snoozePending !== "boolean") ||
       (row.settledOverride !== undefined &&
         row.settledOverride !== null &&
         row.settledOverride !== "active" &&
@@ -41,6 +42,7 @@ export function decodeLifecycleRows(input: unknown): ReadonlyMap<string, ThreadL
       ...(row.returnToken !== undefined && { returnToken: row.returnToken }),
       ...(row.revision !== undefined && { revision: row.revision }),
       ...(row.continueMessageId !== undefined && { continueMessageId: row.continueMessageId }),
+      snoozePending: row.snoozePending === true,
     });
   }
   return pruneRows(rows);
