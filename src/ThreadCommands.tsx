@@ -86,7 +86,8 @@ export function ThreadCommands({ threads }: { threads: readonly PluginSidebarThr
         toast.error(failure, { description: `${title} is now ${current}` });
         return;
       }
-      const blocker = lifecycle.parkBlocker(thread);
+      // As in the row menu, a snooze may wait on work that blocks Settle and Park.
+      const blocker = shelf === "snoozed" ? lifecycle.snoozeBlocker(thread) : lifecycle.parkBlocker(thread);
       if (blocker) {
         toast.error(failure, { description: `${title} ${BLOCKED[blocker]}` });
         return;
