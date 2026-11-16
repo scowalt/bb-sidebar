@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { expect } from "@playwright/test";
 import { seededTest as test } from "./seeds.mjs";
-import { fixture, cli, rpc, reset, open, shelf } from "./helpers.mjs";
+import { fixture, cli, rpc, reset, open, shelf, expectSidebarWidth } from "./helpers.mjs";
 
 for (const [name, theme, width] of [
   ["dark", "dark", 320],
@@ -38,8 +38,8 @@ for (const [name, theme, width] of [
     const sidebar = page.locator("[data-bb-sidebar-root]");
     await page.addStyleTag({ path: "e2e/snapshot.css" });
     await page.mouse.move(1000, 750);
+    await expectSidebarWidth(page, width);
     const bounds = await sidebar.boundingBox();
-    expect(Math.round(bounds.width)).toBe(width);
     const picker = await page.getByRole("dialog", { name: "Sort active threads" }).boundingBox();
     expect(picker.x).toBeGreaterThanOrEqual(bounds.x);
     expect(picker.x + picker.width).toBeLessThanOrEqual(bounds.x + bounds.width);
