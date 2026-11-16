@@ -479,7 +479,7 @@ describe("ThreadInbox", () => {
         thread({ id: "web-2", projectId: "web", title: "Asks", hasPendingInteraction: true }),
         thread({ id: "web-3", projectId: "web", title: "Asks too", indicator: "waiting-for-input" }),
         thread({ id: "busy", projectId: "web", indicator: "runtime" }),
-        thread({ id: "child", projectId: "web", parentThreadId: "web-1", indicator: "runtime" }),
+        thread({ id: "child", projectId: "web", parentThreadId: "busy", indicator: "runtime" }),
       ],
       [{ id: "web", name: "Web", isPersonal: false, href: "", settingsHref: "" }],
     );

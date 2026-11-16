@@ -102,12 +102,15 @@ function hiddenAlerts(
   threads: readonly PluginSidebarThread[],
   shown: readonly PluginSidebarThread[],
   countWorking: CountWorking,
+  heldUnreadIds: ReadonlySet<string>,
 ): GroupAlert[] {
   const shownIds = new Set(shown.map((thread) => thread.id));
   const hidden = threads.filter((thread) => !shownIds.has(thread.id));
   const counts = new Map<GroupAlert["kind"], number>();
   for (const thread of hidden) {
     const kind = threadNewsKind(thread);
+    // A parent standing by for its agents has no news yet.
+    if (kind === "done" && heldUnreadIds.has(thread.id)) continue;
     if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
   counts.set("working", countWorking(hidden));
@@ -123,6 +126,7 @@ export function projectGroupView(
   collapsedEnvironments: ReadonlySet<string>,
   activeThreadId: string | null,
   countWorking: CountWorking,
+  heldUnreadIds: ReadonlySet<string>,
 ): ProjectViewUnit[] {
   return units.map((unit) => {
     if (unit.kind === "thread") return unit;
@@ -134,11 +138,18 @@ export function projectGroupView(
       ...unit,
       expanded,
       threadCount: unit.threads.length,
-      alerts: expanded ? [] : hiddenAlerts(unit.threads, threads, countWorking),
+      alerts: expanded ? [] : hiddenAlerts(unit.threads, threads, countWorking, heldUnreadIds),
       threads,
       children:
         expanded && unit.children
-          ? projectGroupView(unit.children, collapsedProjects, collapsedEnvironments, activeThreadId, countWorking)
+          ? projectGroupView(
+              unit.children,
+              collapsedProjects,
+              collapsedEnvironments,
+              activeThreadId,
+              countWorking,
+              heldUnreadIds,
+            )
           : undefined,
     };
   });

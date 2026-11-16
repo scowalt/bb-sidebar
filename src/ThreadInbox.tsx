@@ -45,6 +45,7 @@ import { parseConfiguredSnoozePresets } from "./lifecycle";
 import { parseInactiveAfterHours } from "./inactive";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
 import { useWorkingForDisplay } from "./StatusSlot";
+import { heldUnreadThreadIds } from "./working-tree";
 import { useScrollFade } from "./useScrollFade";
 import { useShelveActions } from "./useShelveActions";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
@@ -237,6 +238,10 @@ function ThreadInboxContent({
     pinnedBase,
     sidebarSettings?.showRunningChildrenWhenCollapsed,
   ]);
+  const heldUnreadIds = useMemo(
+    () => heldUnreadThreadIds(orderedInbox, childrenByParentId, isWorking),
+    [childrenByParentId, isWorking, orderedInbox],
+  );
   const visiblePinned = useMemo(
     () => visibleShelfThreads(pinned, expandedShelves.pinned, activeListThreadId, undefined, attentionParentIds),
     [attentionParentIds, activeListThreadId, expandedShelves.pinned, pinned],
@@ -250,6 +255,7 @@ function ThreadInboxContent({
     attentionIds: attentionParentIds,
     childrenByParentId,
     isWorking,
+    heldUnreadIds,
     projectNameById,
     projectMode: activeSortMode === "project",
     orderReady: status === "ready" && inboxReorder.loaded,
