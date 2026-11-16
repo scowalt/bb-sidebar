@@ -228,6 +228,7 @@ describe("projectGroupView alerts", () => {
       new Set(),
       activeThreadId,
       (hidden) => hidden.filter((thread) => thread.runtimeStatus === "active").length,
+      new Set(),
     );
 
   it("counts hidden statuses, with work after the more urgent dots", () => {
