@@ -14,6 +14,7 @@ import {
 } from "./lib/inbox-preference-codecs";
 import { STORAGE_KEYS } from "./lib/storage-keys";
 import { usePersistedPreference } from "./lib/use-persisted-preference";
+import { heldUnreadThreadIds } from "./working-tree";
 
 function projectIdsByKey(units: readonly ProjectUnit[]): Map<string, string> {
   return new Map(units.map((unit) => [unit.key, unitProjectId(unit)]));
@@ -178,6 +179,10 @@ export function useInboxProjectGroups({
     () => visibleShelfThreads(inbox, expanded, activeThreadId, undefined, attentionIds),
     [inbox, expanded, activeThreadId, attentionIds],
   );
+  const heldUnreadIds = useMemo(
+    () => heldUnreadThreadIds(orderedInbox, childrenByParentId, isWorking),
+    [childrenByParentId, isWorking, orderedInbox],
+  );
   const view = useMemo((): ProjectViewUnit[] => {
     if (!projectMode) return [];
     if (expanded) {
@@ -187,6 +192,7 @@ export function useInboxProjectGroups({
         collapsedEnvironments,
         activeThreadId,
         (hidden) => childSubtree(hidden, childrenByParentId).filter(isWorking).length,
+        heldUnreadIds,
       );
     }
     // A folded shelf keeps its few rows in their projects' slots.
@@ -205,6 +211,7 @@ export function useInboxProjectGroups({
     visibleInbox,
     childrenByParentId,
     isWorking,
+    heldUnreadIds,
   ]);
   // A lone thread can represent an entire project even when its header is hidden.
   const topLevelKeys = useMemo(
