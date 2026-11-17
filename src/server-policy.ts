@@ -125,6 +125,7 @@ export function createServerPolicy(
               snoozedAt: row?.snoozedAt ?? null,
               continueMessageId: row?.continueMessageId,
               snoozePending: row?.snoozePending ?? false,
+              ...(row?.snoozedQuestionThreadIds ? { snoozedQuestionThreadIds: row.snoozedQuestionThreadIds } : {}),
             },
             false,
           );
