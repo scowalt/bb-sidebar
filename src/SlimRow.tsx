@@ -11,6 +11,7 @@ import { threadDisplayTitle } from "./inbox";
 import { snoozeWakeLabel } from "./lifecycle";
 import { useProjectColor } from "./ProjectColors";
 import { OpenPortsIndicator } from "./OpenPorts";
+import { PullRequestRail } from "./PullRequestRail";
 import { ShortcutHint, useSidebarThreadSplit } from "./bb-sdk";
 import { rowKeyshortcuts } from "./lib/keyshortcuts";
 import { useInboxActivity, useInboxEnvironment, useInboxActions } from "./InboxContext";
@@ -125,6 +126,7 @@ export const SlimRow = memo(function SlimRow({
                 : undefined,
           }}
           onOpen={onNavigate}
+          rail={shelf === "settled" ? null : <PullRequestRail threadId={thread.id} visible layout="slim" />}
           trailing={
             <>
               <OpenPortsIndicator thread={thread} />

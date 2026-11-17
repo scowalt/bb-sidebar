@@ -31,7 +31,9 @@ bb plugin install git:https://github.com/yusuf8834/bb-sidebar.git
 
 Requires bb 0.49.0 or later. After installing, choose **BB Sidebar** under **Settings > Appearance > Sidebar**.
 
-Keep bb’s bundled GitHub PR Status plugin enabled for pull request badges and automatic settling of threads with a workspace.
+The pull request rail under each live row lists the pull requests the thread created, on GitHub through `gh` and on Gitea through `tea`. Both run on the thread’s own machine. A machine without those tools, or signed out of them, shows its pull requests as status unavailable.
+
+Keep bb’s bundled GitHub PR Status plugin enabled for automatic settling of threads with a workspace.
 
 ## Development
 

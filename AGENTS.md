@@ -32,9 +32,24 @@ Only credit people in contributor lists and commit trailers.
 - Use `isThreadWorkingForDisplay` with each row’s status for display. Guards and
   shelf placement use shared lifecycle signals. Other plugins’ running statuses
   block Park, Snooze and Settle in the UI only.
-- Get PR data from GitHub PR Status via `useEnvironmentPullRequest` or
-  `plugins.callRpc`. Failed or unavailable lookups are unknown and never justify
-  settling. Only `unavailableForNoGitRemote` counts as absent. Preserve
+- Rows get pull requests from the sidebar's own tracker, `server-pull-requests`.
+  It scans a thread's event log for the PRs its commands created
+  (`createdPullRequestUrls` in `pull-request-forges.ts`: `gh pr create` and
+  Gitea `tea`), looks up their facts on the thread's host
+  (`pull-request-lookup.ts`), keeps both in SQLite and invalidates
+  `pullRequestsTag(id)` when a list changes. It scans only watched threads: a
+  live row on screen holds the `getPullRequests` keyed read
+  (`useThreadPullRequests` in `src/bb-sdk.ts`, through `PullRequestRail.tsx`)
+  and `experimental_whileWatched` reports it. A Settled row mounts no read; its
+  hover card does. Rows mount the read only once lifecycle rows load
+  (`lifecycleLoaded` in `InboxContext`).
+- The wire carries PR facts, never a status. `pullRequestStatus` and `PR_STATUS`
+  in `pull-request-status.ts` give every surface its label, tone, rank and word.
+  A failed lookup keeps a PR's last facts; a never-read PR is "unknown".
+- Auto-settle reads GitHub PR Status (`src/github-pr-status.ts`) through
+  `plugins.callRpc` in `server-policy`; the tracker uses it only to discover a
+  worktree's branch PR. Failed or unavailable lookups are unknown and never
+  justify settling. Only `unavailableForNoGitRemote` counts as absent. Preserve
   `server-policy` rechecks, retries and `cannotAutoSettle` wake rules.
 - Route lifecycle row changes through `write` or `clear` so `server-shelf-guards`
   invalidates stale Undo actions and Woke dismissals.
