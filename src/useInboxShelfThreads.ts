@@ -13,7 +13,7 @@ import {
 import { activeRepresentativeThreadId } from "./inbox-layout";
 import { isInactiveThread } from "./inactive";
 import { isWorkingTree } from "./working-tree";
-import { ancestorsOfAskingThreads, threadNeedsAttention } from "./child-status";
+import { askingThreadsByThread, threadNeedsAttention } from "./child-status";
 import { useWorkingForDisplay } from "./StatusSlot";
 
 interface InboxShelfThreadsOptions {
@@ -66,7 +66,8 @@ export function useInboxShelfThreads({
     const split = partitionPinned(active);
     // Apply failure visibility only after shelf resolution. A historical
     // failure in a child must not reopen a deliberately settled tree.
-    const attentionParents = ancestorsOfAskingThreads(threads, threadNeedsAttention);
+    // Keyed by every thread whose tree holds one, itself included.
+    const attentionParents = askingThreadsByThread(threads, threadNeedsAttention);
     const activeUnpinned: typeof split.inbox = [];
     const working: typeof split.inbox = [];
     const inactive: typeof split.inbox = [];
