@@ -32,6 +32,7 @@ interface InboxContextInputs {
   snoozePresets: readonly ConfiguredSnoozePreset[];
   lifecycle: LifecycleApi;
   settledThreadIds: ReadonlySet<string> | null;
+  lifecycleLoaded: boolean;
   childrenByParentId: ReadonlyMap<string, readonly PluginSidebarThread[]>;
   activeThreadId: string | null;
   now: number;
@@ -59,6 +60,7 @@ export function useInboxContextValues({
   snoozePresets,
   lifecycle,
   settledThreadIds,
+  lifecycleLoaded,
   childrenByParentId,
   activeThreadId,
   now,
@@ -85,6 +87,7 @@ export function useInboxContextValues({
       snoozePresets,
       lifecycle,
       settledThreadIds,
+      lifecycleLoaded,
       childrenByParentId,
     }),
     [
@@ -96,6 +99,7 @@ export function useInboxContextValues({
       snoozePresets,
       lifecycle,
       settledThreadIds,
+      lifecycleLoaded,
       childrenByParentId,
     ],
   );

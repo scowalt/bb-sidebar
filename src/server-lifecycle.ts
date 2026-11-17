@@ -8,6 +8,7 @@ import { threadTreeIds } from "./thread-tree";
 import { shelfRowIds } from "./inbox";
 import { runThreadTasks } from "./thread-tasks";
 import { createPendingSnoozes } from "./server-pending-snooze";
+import { createDescribeThreads } from "./server-thread-facts";
 
 /** One-time data repairs that need bb's thread tree, which SQL cannot see. */
 export const LIFECYCLE_BACKFILLS_MIGRATION = `CREATE TABLE IF NOT EXISTS lifecycle_backfills (
@@ -391,6 +392,8 @@ export function createServerLifecycle(ctx: ServerContext) {
     });
   };
 
+  const describeThreads = createDescribeThreads(ctx, { readOne, threadSignals });
+
   // Settle wrote only the root's row before it covered whole trees, and a
   // child archived when its tree settled came back from the archive without
   // one. Repair those trees once.
@@ -490,6 +493,7 @@ export function createServerLifecycle(ctx: ServerContext) {
     backfillSettledChildRows,
     backfillSettledReadState,
     settleUnarchivedTree,
+    describeThreads,
   };
 }
 

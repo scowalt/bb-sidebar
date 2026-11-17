@@ -25,6 +25,7 @@ export function CompactRow({
   onRenamingChange,
   onOpen,
   linkProps,
+  rail,
   trailing,
 }: {
   thread: PluginSidebarThread;
@@ -48,6 +49,7 @@ export function CompactRow({
     ComponentProps<"a">,
     "draggable" | "aria-keyshortcuts" | "onPointerDown" | "onKeyDown" | "className"
   >;
+  rail?: ReactNode;
   trailing: ReactNode;
 }) {
   const muted = tone === "muted";
@@ -150,6 +152,7 @@ export function CompactRow({
         />
       </span>
       {trailing}
+      {rail}
     </div>
   );
 }
