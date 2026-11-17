@@ -345,6 +345,7 @@ export const bbSidebarRpcContract = defineRpcContract({
           returnToken: revisionSchema.optional(),
           continueMessageId: z.string().optional(),
           snoozePending: z.boolean().optional(),
+          snoozedQuestionThreadIds: z.array(z.string()).optional(),
         }),
       ),
     }),
