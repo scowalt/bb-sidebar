@@ -26,6 +26,9 @@ export function decodeLifecycleRows(input: unknown): ReadonlyMap<string, ThreadL
       (row.revision !== undefined && typeof row.revision !== "string") ||
       (row.continueMessageId !== undefined && typeof row.continueMessageId !== "string") ||
       (row.snoozePending !== undefined && typeof row.snoozePending !== "boolean") ||
+      (row.snoozedQuestionThreadIds !== undefined &&
+        (!Array.isArray(row.snoozedQuestionThreadIds) ||
+          !row.snoozedQuestionThreadIds.every((id) => typeof id === "string"))) ||
       (row.settledOverride !== undefined &&
         row.settledOverride !== null &&
         row.settledOverride !== "active" &&
@@ -43,6 +46,7 @@ export function decodeLifecycleRows(input: unknown): ReadonlyMap<string, ThreadL
       ...(row.revision !== undefined && { revision: row.revision }),
       ...(row.continueMessageId !== undefined && { continueMessageId: row.continueMessageId }),
       snoozePending: row.snoozePending === true,
+      ...(row.snoozedQuestionThreadIds?.length ? { snoozedQuestionThreadIds: row.snoozedQuestionThreadIds } : {}),
     });
   }
   return pruneRows(rows);

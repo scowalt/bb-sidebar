@@ -18,6 +18,7 @@ import { SIDEBAR_SETTINGS_CHANNEL } from "./contract";
 import { PortDiscoveryUnsupportedError } from "./port-scan-contract";
 import { INBOX_ORDER_TAG, SIDEBAR_SETTINGS_TAG } from "./rpc-tags";
 import { isTurnInFlight } from "./lifecycle";
+import { askingThreadsByThread } from "./child-status";
 
 const CATALOG_TTL_MS = 5 * 60_000;
 
@@ -43,7 +44,7 @@ export function createServerHandlers(
   const { reclaimShelvedThread } = cleanup;
   const { guards } = lifecycle;
   const { readOne, readAll, write, clear, readInboxOrder, replaceInboxOrder } = lifecycle;
-  const { loadPolicyThread, startPendingSnooze, dropPendingSnooze } = lifecycle;
+  const { loadPolicyThread, loadPolicyThreads, startPendingSnooze, dropPendingSnooze } = lifecycle;
   const loadThreadTurn = (threadId: string) => loadPolicyThread(threadId, true).catch(() => undefined);
 
   // Keep the prior Active override and any unopened return with the toast's
@@ -218,6 +219,17 @@ export function createServerHandlers(
       // turn ends instead.
       const before = await loadThreadTurn(threadId);
       const pending = before !== undefined && isTurnInFlight(before.status);
+      // The questions the user is putting off, so that only another one wakes
+      // the snooze. A question asked in the agent's own turn is news, so a
+      // snooze that starts when the turn ends puts nothing off. A failed
+      // listing fails the snooze rather than bouncing it straight back.
+      const snoozedQuestionThreadIds = pending
+        ? []
+        : [
+            ...(askingThreadsByThread(await loadPolicyThreads(true), (thread) => thread.hasPendingInteraction).get(
+              threadId,
+            ) ?? []),
+          ];
       guards.check(threadId, expectedRevision);
       const previousActive = activeSnapshot(threadId);
       const now = Date.now();
@@ -228,6 +240,7 @@ export function createServerHandlers(
         snoozedUntil,
         snoozedAt: now,
         snoozePending: pending,
+        snoozedQuestionThreadIds,
       });
       // Capture the revision before cleanup yields to another shelf change.
       const revision = guards.snoozeRevision(threadId, previousActive);
