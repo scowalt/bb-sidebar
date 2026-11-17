@@ -32,6 +32,7 @@ export interface StoredLifecycleRow {
   continueMessageId?: string;
   returnToken?: string;
   snoozePending?: boolean;
+  snoozedQuestionThreadIds?: string[];
 }
 interface LifecycleDbRow {
   thread_id: string;
@@ -43,10 +44,17 @@ interface LifecycleDbRow {
   continue_message_id: string | null;
   return_token: string | null;
   snooze_pending: number;
+  snoozed_question_thread_ids: string | null;
+}
+
+/** RPC results cannot carry undefined, so a row without questions omits the key. */
+function snoozedQuestions(stored: string | null): Pick<StoredLifecycleRow, "snoozedQuestionThreadIds"> {
+  return stored === null ? {} : { snoozedQuestionThreadIds: JSON.parse(stored) as string[] };
 }
 
 const selectLifecycle = `SELECT thread_id, settled_at, settled_override,
-                         snoozed_until, snoozed_at, snooze_pending, parked_at, continue_message_id, return_token
+                         snoozed_until, snoozed_at, snooze_pending, parked_at, continue_message_id, return_token,
+                         snoozed_question_thread_ids
                     FROM thread_lifecycle`;
 
 function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
@@ -60,6 +68,7 @@ function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
     snoozePending: row.snooze_pending === 1,
     ...(row.return_token !== null && { returnToken: row.return_token }),
     ...(row.continue_message_id !== null && { continueMessageId: row.continue_message_id }),
+    ...snoozedQuestions(row.snoozed_question_thread_ids),
   };
 }
 
@@ -77,8 +86,9 @@ export function createServerLifecycle(ctx: ServerContext) {
     ctx.db
       .prepare(
         `INSERT INTO thread_lifecycle
-         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, snooze_pending, parked_at, continue_message_id, return_token)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, snooze_pending, parked_at,
+          continue_message_id, return_token, snoozed_question_thread_ids)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(thread_id) DO UPDATE SET
          settled_at = excluded.settled_at,
          settled_override = excluded.settled_override,
@@ -87,7 +97,8 @@ export function createServerLifecycle(ctx: ServerContext) {
          snooze_pending = excluded.snooze_pending,
          parked_at = excluded.parked_at,
          continue_message_id = excluded.continue_message_id,
-         return_token = excluded.return_token`,
+         return_token = excluded.return_token,
+         snoozed_question_thread_ids = excluded.snoozed_question_thread_ids`,
       )
       .run(
         row.threadId,
@@ -99,6 +110,7 @@ export function createServerLifecycle(ctx: ServerContext) {
         row.parkedAt ?? null,
         row.continueMessageId ?? null,
         row.returnToken ?? null,
+        row.snoozedQuestionThreadIds?.length ? JSON.stringify(row.snoozedQuestionThreadIds) : null,
       );
     guards.changed(row.threadId);
     if (publish) {
