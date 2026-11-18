@@ -40,9 +40,11 @@ Only credit people in contributor lists and commit trailers.
   `pullRequestsTag(id)` when a list changes. It scans only watched threads: a
   live row on screen holds the `getPullRequests` keyed read
   (`useThreadPullRequests` in `src/bb-sdk.ts`, through `PullRequestRail.tsx`)
-  and `experimental_whileWatched` reports it. A Settled row mounts no read; its
-  hover card does. Rows mount the read only once lifecycle rows load
-  (`lifecycleLoaded` in `InboxContext`).
+  and `experimental_whileWatched` reports it. The rail refuses a Settled
+  thread, so a card, slim row or subthread row that mounts it needs no check:
+  it reads `settledThreadIds` from `InboxContext` (children go with their row)
+  and holds no read while that is null or has the thread. A Settled thread's
+  hover card still reads, which is the on-demand lookup.
 - The wire carries PR facts, never a status. `pullRequestStatus` and `PR_STATUS`
   in `pull-request-status.ts` give every surface its label, tone, rank and word.
   A failed lookup keeps a PR's last facts; a never-read PR is "unknown".
