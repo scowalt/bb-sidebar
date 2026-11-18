@@ -89,16 +89,10 @@
 
 - **Machine icons and machine filtering.** Thread cards and hover details now show bb 0.52.0's built-in machine icon (laptop, desktop, server, or cloud with its OS mark) instead of a generic computer icon. When live threads span two or more machines, the scope picker lists **Machines** above **Projects** with search and per-machine pinning into the shared pinned shortcuts row ([#66](https://github.com/yusuf8834/bb-sidebar/pull/66) by [@mturilin](https://github.com/mturilin)).
 - **New thread** in the right-click menus of threads, project headings, and pinned projects opens New thread with that project already selected. Project headings and pinned projects gain a right-click menu for this alongside the project's actions, and hovering a project heading in Project sort shows a **+** button to start a thread in that project ([#68](https://github.com/yusuf8834/bb-sidebar/pull/68) by [@ArkTarusov](https://github.com/ArkTarusov)).
-- **Subthreads draw their pull request rail too.** A subthread row under an expanded parent now has the same thin rail under its title, one segment per pull request the subthread opened, coloured by status as on parent rows. There is no `merged/total` count on these rows, which have no room for it; the hover card lists the pull requests. Subthreads of a settled thread show no rail and are never polled, as with any settled row.
 
 ### Changed
 
 - Settling a thread now marks the thread and its subthreads read in bb, both on manual Settle and automatic settle, and clears already-settled unread threads once on startup so bb’s unread dock badge no longer stays lit for settled work. Undoing a manual Settle restores unread state for threads that the settle marked read.
-
-### Fixed
-
-- **Running checks no longer pulse.** A pull request whose checks are running now shows a steady amber segment in the rail and in the hover card's bar, instead of a pulsing one.
-- **Each pull request in the hover card shows its whole status.** The status sat beside the pull request's number and the lines changed, so most rows cut it short ("Che…", "Awaitin…"), and a merged pull request lost how long ago it merged. The status now has its own line under the title: a failing check's name or "3 of 19 checks running" on its own, "Merged 22h ago", "Closed", or the status in its colour followed by the checks ("Awaiting review · 19 checks passed"), with "conflicts" at the end when the branch also conflicts. The number and the lines changed keep the first line.
 
 ## [0.3.22] - 2026-12-05
 
@@ -146,10 +140,16 @@
 
 - Collapsing or expanding a project keeps its heading in place. The next group no longer slides over the threads as they appear.
 
-## [0.3.16] - 2026-11-26
+## [0.3.16] - 2026-11-21
+
+### Added
+
+- **Subthreads draw their pull request rail too.** A subthread row under an expanded parent now has the same thin rail under its title, one segment per pull request the subthread opened, coloured by status as on parent rows. There is no `merged/total` count on these rows, which have no room for it; the hover card lists the pull requests. Subthreads of a settled thread show no rail and are never polled, as with any settled row.
 
 ### Fixed
 
+- **Running checks no longer pulse.** A pull request whose checks are running now shows a steady amber segment in the rail and in the hover card's bar, instead of a pulsing one.
+- **Each pull request in the hover card shows its whole status.** The status sat beside the pull request's number and the lines changed, so most rows cut it short ("Che…", "Awaitin…"), and a merged pull request lost how long ago it merged. The status now has its own line under the title: a failing check's name or "3 of 19 checks running" on its own, "Merged 22h ago", "Closed", or the status in its colour followed by the checks ("Awaiting review · 19 checks passed"), with "conflicts" at the end when the branch also conflicts. The number and the lines changed keep the first line.
 - When Account Pooler reports when the next account will be available, the sidebar offers “Continue at” with that time in your device’s time zone. It also recognizes retry delays in seconds. The time picker appears only when the reset time is unknown.
 
 ## [0.3.15] - 2026-11-21
