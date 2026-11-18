@@ -3,15 +3,7 @@ import { PullRequestCount, PullRequestRail } from "./PullRequestRail";
 import { CompactRow } from "./CompactRow";
 import { WokeMarker } from "./WokeMarker";
 import { ShortcutHint, useSidebarThreadSplit, useThreadActions } from "./bb-sdk";
-import {
-  useId,
-  useLayoutEffect,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEventHandler,
-  type PointerEventHandler,
-} from "react";
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type PointerEventHandler } from "react";
 import { useSidebarThreadShortcut, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ChildThreadBadge, ChildThreadList } from "./ChildThreadList";
 import { Icon } from "./components/Icon";
@@ -36,6 +28,7 @@ import { MachineIcon } from "./MachineIcon";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { useRowDragReparent } from "./DragReparentContext";
 import { useCardShelving } from "./useLifecycle";
+import { useOnScreen } from "./useOnScreen";
 import { projectIconUrl as iconUrl } from "./project-icons";
 import { useSettleAnimation } from "./useSettleAnimation";
 
@@ -114,20 +107,7 @@ export function ThreadCard({
   );
   const reparentDown = reorder ? undefined : directPointerDown?.(thread);
   const rowRef = useRef<HTMLLIElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
-  useEffect(() => {
-    const row = rowRef.current;
-    if (!row) return;
-    if (typeof IntersectionObserver === "undefined") {
-      setIsVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(([entry]) => {
-      setIsVisible(entry?.isIntersecting ?? false);
-    });
-    observer.observe(row);
-    return () => observer.disconnect();
-  }, []);
+  const isVisible = useOnScreen(rowRef);
   const [isRenaming, setIsRenaming] = useState(false);
   useLayoutEffect(() => {
     return () => {
