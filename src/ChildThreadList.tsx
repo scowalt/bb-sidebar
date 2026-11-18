@@ -2,8 +2,8 @@ import { useInboxChildList, type InboxChildListInputs } from "./InboxContext";
 import { DRAG_LIFT_CLASS } from "./drag-preview";
 import { useExpandedDescendantParents, useRowDragReparent } from "./DragReparentContext";
 import { useSidebarThreadSplit, useSidebarThreads } from "./bb-sdk";
-import { useId, useState, type ReactNode } from "react";
-import { useRealtime, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { useCallback, useId, useRef, useState, type ReactNode } from "react";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { Icon } from "./components/Icon";
 import { Tooltip } from "./components/Tooltip";
 import { Disc } from "./Disc";
@@ -28,6 +28,8 @@ import { InlineThreadTitle } from "./InlineThreadTitle";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { OpenPortsIndicator } from "./OpenPorts";
 import { useThreadWorkflow, WorkflowBadge } from "./WorkflowBadge";
+import { PullRequestRail } from "./PullRequestRail";
+import { useOnScreen } from "./useOnScreen";
 import {
   childStatusIndicator,
   childStatusKind,
@@ -40,9 +42,7 @@ import { childStatusBadgeClass, GrandchildDisclosureButton, type GrandchildDiscl
 import { childThreadSortOf, type ChildThreadSort } from "./sidebar-settings";
 import { ChildThreadIcon, compareChildThreads, useChildThreadDisplay } from "./ChildThreadDisplay";
 import { ProviderGlyph } from "./ProviderGlyph";
-import { ProjectFavicon } from "./ProjectFavicon";
-import { projectIconUrl } from "./project-icons";
-import { PROJECT_ICONS_CHANNEL } from "./realtime-channels";
+import { ForeignProjectMark, type ForeignProject } from "./ForeignProjectMark";
 const MAX_CHILD_DOTS = 3;
 export function childThreadsByParent(
   threads: readonly PluginSidebarThread[],
@@ -329,11 +329,6 @@ function ChildThreadRows({
   );
 }
 
-interface ForeignProject {
-  id: string;
-  name: string | null;
-}
-
 function ChildThreadRow({
   thread,
   workflowEnabled,
@@ -371,15 +366,27 @@ function ChildThreadRow({
   const { nestProps, isDraggingSource, directPointerDown } = useRowDragReparent(thread.id);
   const reparentDown = isRenaming ? undefined : directPointerDown?.(thread);
   const RowAction = isRenaming ? "div" : "a";
+  const rowRef = useRef<HTMLDivElement>(null);
+  const onScreen = useOnScreen(rowRef);
+  // The drag's lift ref and the rail's on-screen ref share the row.
+  const { ref: liftRef, ...nestAttributes } = nestProps;
+  const setRowRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      rowRef.current = node;
+      if (liftRef) liftRef.current = node;
+    },
+    [liftRef],
+  );
 
   return (
     <RowContextMenu thread={thread} canArchive={canParkThread(thread)} onRename={() => setIsRenaming(true)}>
       <div
+        ref={setRowRef}
         data-child-thread-row=""
         data-active={isActive ? "true" : undefined}
-        {...nestProps}
+        {...nestAttributes}
         className={cn(
-          "group/child flex w-full items-center rounded-md text-left transition-colors duration-150 ease-out motion-reduce:transition-none",
+          "group/child relative flex w-full items-center rounded-md text-left transition-colors duration-150 ease-out motion-reduce:transition-none",
           "h-7 hover:bg-sidebar-accent/60",
           needsYou &&
             !isActive &&
@@ -464,6 +471,7 @@ function ChildThreadRow({
           </span>
         ) : null}
         {disclosure ? <GrandchildDisclosureButton title={title} {...disclosure} /> : null}
+        <PullRequestRail threadId={thread.id} visible={onScreen} layout="child" />
       </div>
     </RowContextMenu>
   );
@@ -479,20 +487,4 @@ function childThreadOpenLabel(
     ? `, in ${foreignProject.name ? `project ${foreignProject.name}` : "another project"}`
     : "";
   return `Open ${relation} thread: ${title}${project}${status ? `, ${status}` : ""}`;
-}
-
-/**
- * The project icon on a child from another project than its parent. Only
- * these rows subscribe to icon updates; same-project rows draw nothing.
- */
-function ForeignProjectMark({ project }: { project: ForeignProject }) {
-  const [iconRevision, setIconRevision] = useState(0);
-  useRealtime(PROJECT_ICONS_CHANNEL, () => {
-    setIconRevision((revision) => revision + 1);
-  });
-  return (
-    <span data-foreign-project={project.id} className="flex shrink-0 items-center pl-1">
-      <ProjectFavicon src={projectIconUrl(project.id, iconRevision)} name={project.name} className="size-3" />
-    </span>
-  );
 }

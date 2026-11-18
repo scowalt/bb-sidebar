@@ -126,7 +126,7 @@ export const SlimRow = memo(function SlimRow({
                 : undefined,
           }}
           onOpen={onNavigate}
-          rail={shelf === "settled" ? null : <PullRequestRail threadId={thread.id} visible layout="slim" />}
+          rail={<PullRequestRail threadId={thread.id} visible layout="slim" />}
           trailing={
             <>
               <OpenPortsIndicator thread={thread} />
