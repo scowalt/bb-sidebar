@@ -395,7 +395,6 @@ function ThreadInboxContent({
     snoozePresets,
     lifecycle,
     settledThreadIds: workflowSettledThreadIds,
-    lifecycleLoaded: lifecycleRows.loaded,
     childrenByParentId: visibleChildren,
     activeThreadId,
     now,
