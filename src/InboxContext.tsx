@@ -31,8 +31,8 @@ interface InboxContextInputs {
   sidebarSettings: SidebarSettingsValues | null;
   snoozePresets: readonly ConfiguredSnoozePreset[];
   lifecycle: LifecycleApi;
+  /** Threads on the Settled shelf, children with their row; null until lifecycle rows load. */
   settledThreadIds: ReadonlySet<string> | null;
-  lifecycleLoaded: boolean;
   childrenByParentId: ReadonlyMap<string, readonly PluginSidebarThread[]>;
   activeThreadId: string | null;
   now: number;
@@ -59,7 +59,6 @@ export function useInboxContextValues({
   snoozePresets,
   lifecycle,
   settledThreadIds,
-  lifecycleLoaded,
   childrenByParentId,
   activeThreadId,
   now,
@@ -85,7 +84,6 @@ export function useInboxContextValues({
       snoozePresets,
       lifecycle,
       settledThreadIds,
-      lifecycleLoaded,
       childrenByParentId,
     }),
     [
@@ -97,7 +95,6 @@ export function useInboxContextValues({
       snoozePresets,
       lifecycle,
       settledThreadIds,
-      lifecycleLoaded,
       childrenByParentId,
     ],
   );
@@ -196,6 +193,11 @@ export function useInboxEnvironment() {
 /** The inbox's children by parent, side chats included; null outside the inbox. */
 export function useInboxChildrenByParent() {
   return useContext(InboxEnvironmentContext)?.childrenByParentId ?? null;
+}
+
+/** Settled thread ids; null until lifecycle rows load, and outside the inbox. */
+export function useInboxSettledThreadIds() {
+  return useContext(InboxEnvironmentContext)?.settledThreadIds ?? null;
 }
 
 export function useInboxActions() {
