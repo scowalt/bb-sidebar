@@ -17,6 +17,8 @@ describe("childStatusKind", () => {
   it("ranks failure over a raised hand over done over working", () => {
     expect(kind(thread({ indicator: "unread-error", hasPendingInteraction: true }))).toBe("failed");
     expect(kind(thread({ queuedWork: "failed", hasPendingInteraction: true }))).toBe("failed");
+    // A child's failed turn: bb gives children no unread indicator.
+    expect(kind(thread({ parentThreadId: "parent", status: "error", hasPendingInteraction: true }))).toBe("failed");
     expect(kind(thread({ hasPendingInteraction: true }))).toBe("needs-you");
     expect(kind(thread({ indicator: "waiting-for-input" }))).toBe("needs-you");
     expect(kind(thread({ indicator: "unread-success" }))).toBe("done");
