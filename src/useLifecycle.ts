@@ -16,7 +16,6 @@ import {
   canSnooze,
   type ParkBlocker,
   formatSnoozeWakeTime,
-  nextWakeDelayMs,
   resolveRowShelf,
   resolveWakeReason,
   placementSignals,
@@ -25,6 +24,7 @@ import {
   type ThreadShelf,
   waitsOnlyOnScheduledSends,
 } from "./lifecycle";
+import { nextWakeDelayMs } from "./snooze-time";
 import { askingThreadsByThread, threadsWithAskingDescendants } from "./child-status";
 import { resolveThreadTitlesIn, threadDisplayTitle } from "./inbox";
 import { threadTreeIds } from "./thread-tree";

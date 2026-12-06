@@ -3,12 +3,8 @@ import {
   configuredSnoozePresetError,
   canPark,
   canSnooze,
-  combineSnoozeDateTime,
-  defaultPickedSnooze,
-  formatPickedSnooze,
   formatSnoozeWakeTime,
   DEFAULT_SNOOZE_PRESET_CONFIG,
-  nextWakeDelayMs,
   parseConfiguredSnoozePresets,
   placementSignals,
   resolveShelf,
@@ -16,10 +12,16 @@ import {
   resolveConfiguredSnoozePreset,
   snoozeWakeLabel,
   waitsOnlyOnScheduledSends,
-  MAX_TIMEOUT_MS,
   type ThreadActivitySignals,
   type ThreadLifecycleRow,
 } from "./lifecycle";
+import {
+  combineSnoozeDateTime,
+  defaultPickedSnooze,
+  formatPickedSnooze,
+  MAX_TIMEOUT_MS,
+  nextWakeDelayMs,
+} from "./snooze-time";
 
 const quiet: ThreadActivitySignals = {
   hasPendingInteraction: false,

@@ -5,7 +5,6 @@ import type { createServerLifecycle } from "./server-lifecycle";
 import {
   configuredSnoozePresetError,
   formatSnoozeWakeTime,
-  MAX_SNOOZE_MS,
   parseConfiguredSnoozePresets,
   resolveConfiguredSnoozePreset,
   placementSignals,
@@ -13,6 +12,7 @@ import {
 } from "./lifecycle";
 import { placeOnRowShelves, threadStoredTitle } from "./inbox";
 import { askingThreadsByThread } from "./child-status";
+import { MAX_SNOOZE_MS } from "./snooze-time";
 
 type CliHandlers = Pick<
   ServerHandlers,

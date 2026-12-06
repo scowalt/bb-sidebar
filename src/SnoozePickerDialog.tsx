@@ -3,7 +3,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { primaryButtonClass, secondaryButtonClass } from "./settings-ui";
 import { Calendar } from "./components/Calendar";
 import { usePortalScopeProps } from "./lib/portal-scope";
-import { combineSnoozeDateTime, defaultPickedSnooze, formatPickedSnooze, MAX_SNOOZE_MS } from "./lifecycle";
+import { combineSnoozeDateTime, defaultPickedSnooze, formatPickedSnooze, MAX_SNOOZE_MS } from "./snooze-time";
 
 /**
  * "Pick date & time" for snooze, the custom entry Gmail, Slack, and Linear
