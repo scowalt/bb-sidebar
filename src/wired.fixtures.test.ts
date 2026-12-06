@@ -86,6 +86,8 @@ const expectedRows = [
   {
     threadId: "parked",
     parkedAt: 1_799_999_000_000,
+    // Parks from before park modes wait on activity.
+    parkMode: "until-activity",
     settledAt: null,
     settledOverride: null,
     snoozedUntil: null,

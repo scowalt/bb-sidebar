@@ -595,6 +595,22 @@ describe("palette thread commands", () => {
     expect(rpc[id]).not.toHaveBeenCalled();
   });
 
+  it("resumes, and does not park again, a permanent park that a failure shows in Active", async () => {
+    const rpc = shelfRpc();
+    renderReadyInbox({
+      threads: [thread({ id: "sms", title: "Texts", status: "error", indicator: "unread-error" })],
+      rpc: { listLifecycle: () => ({ rows: [{ ...shelved("sms", "parked"), parkMode: "permanent" }] }), ...rpc },
+    });
+    await within(await screen.findByRole("region", { name: "Active" })).findByRole("link", { name: "Texts" });
+    const commands = paletteCommands();
+
+    commands.run("park", "sms");
+    expect(toastMocks.message).toHaveBeenCalledWith("This thread is already parked", expect.anything());
+    expect(rpc.park).not.toHaveBeenCalled();
+    commands.run("resume", "sms");
+    await waitFor(() => expect(rpc.resume).toHaveBeenCalledWith({ threadId: "sms" }));
+  });
+
   it("tells the user to open the sidebar when no inbox is mounted", () => {
     paletteCommands().run("snooze-1h", "thr_1");
     expect(toastMocks.error).toHaveBeenCalledWith("Open the BB Sidebar to run this command", expect.anything());
