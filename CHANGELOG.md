@@ -4,7 +4,7 @@
 
 ### Added
 
-- **Park permanently** in a thread's context menu keeps it in Parked through new messages, unread replies, and running turns, and you can park a thread this way while it works. It shows in Active only while its last turn failed, a queued message failed to send, or it waits on your answer or approval, and goes back to Parked once that clears. **Resume** ends it. Agents can run `bb sidebar park --permanent`, and `bb sidebar list` marks these threads `parked permanently` (`parkMode` in `--json`). Existing parks keep returning with new activity.
+- **Park permanently** in a thread's context menu keeps it in Parked through new messages, unread replies, and running turns, and you can park a thread this way while it works. It shows in Active only while its last turn failed, a queued message failed to send, or it waits on your answer or approval, or while one of its child threads at any depth does, and goes back to Parked once that clears. Work and unread replies in its children leave it parked. **Resume** ends it. Agents can run `bb sidebar park --permanent`, and `bb sidebar list` marks these threads `parked permanently` (`parkMode` in `--json`). Existing parks keep returning with new activity.
 
 ## [0.3.22] - 2026-12-05
 

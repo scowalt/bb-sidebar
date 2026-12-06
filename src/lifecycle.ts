@@ -213,8 +213,12 @@ export interface ThreadRowWork {
   status: PluginSidebarThread["status"];
 }
 
-/** A failed turn or a failed queued send: the only work that brings back a permanent park. */
-function hasFailed(thread: Pick<ThreadRowWork, "queuedWork" | "status">): boolean {
+/**
+ * A failed turn or a failed queued send: the only work that brings back a
+ * permanent park. A descendant's failure counts as its ancestors' own, as a
+ * descendant's question does.
+ */
+export function hasFailed(thread: Pick<ThreadRowWork, "queuedWork" | "status">): boolean {
   return thread.status === "error" || thread.queuedWork === "failed";
 }
 
