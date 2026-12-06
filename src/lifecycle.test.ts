@@ -6,7 +6,9 @@ import {
   formatSnoozeWakeTime,
   DEFAULT_SNOOZE_PRESET_CONFIG,
   parseConfiguredSnoozePresets,
+  parkModeOf,
   placementSignals,
+  resolveRowShelf,
   resolveShelf,
   resolveWakeReason,
   resolveConfiguredSnoozePreset,
@@ -26,6 +28,7 @@ import {
 const quiet: ThreadActivitySignals = {
   hasPendingInteraction: false,
   hasQueuedWork: false,
+  hasFailed: false,
   isWorking: false,
   isUnread: false,
   latestAttentionAt: 0,
@@ -375,4 +378,60 @@ describe("parked shelf", () => {
       expect(resolveShelf(row({ parkedAt: 100 }), { ...quiet, ...signals }, 200)).toBe("active");
     },
   );
+});
+
+describe("permanent park", () => {
+  const permanent = row({ parkedAt: 100, parkMode: "permanent" });
+
+  it.each([
+    { latestAttentionAt: 1_000, isUnread: true },
+    { isWorking: true },
+    { hasQueuedWork: true },
+    { isWorking: true, hasQueuedWork: true, latestAttentionAt: 1_000, isUnread: true },
+  ])("stays parked through activity: %j", (signals) => {
+    expect(resolveShelf(permanent, { ...quiet, ...signals }, 2_000)).toBe("parked");
+  });
+
+  it.each([{ hasFailed: true }, { hasPendingInteraction: true }, { hasFailed: true, hasQueuedWork: true }])(
+    "shows in Active while it failed or waits on the user: %j",
+    (signals) => {
+      expect(resolveShelf(permanent, { ...quiet, ...signals }, 2_000)).toBe("active");
+    },
+  );
+
+  it("returns to Parked on its own once the failure clears", () => {
+    const failed = { ...quiet, hasFailed: true, latestAttentionAt: 1_000 };
+    expect(resolveShelf(permanent, failed, 2_000)).toBe("active");
+    const retried = { ...failed, hasFailed: false, isWorking: true, latestAttentionAt: 1_500 };
+    expect(resolveShelf(permanent, retried, 2_000)).toBe("parked");
+  });
+
+  it("returns to Parked once the question is answered", () => {
+    expect(resolveShelf(permanent, { ...quiet, hasPendingInteraction: true }, 2_000)).toBe("active");
+    expect(resolveShelf(permanent, { ...quiet, isWorking: true, latestAttentionAt: 1_000 }, 2_000)).toBe("parked");
+  });
+
+  it("holds a pinned thread on Parked, as an ordinary park does", () => {
+    expect(resolveRowShelf(permanent, { ...quiet, isWorking: true }, 2_000, true)).toBe("parked");
+  });
+
+  it.each([{ latestAttentionAt: 101 }, { isWorking: true }, { hasPendingInteraction: true }])(
+    "leaves an ordinary park returning with any activity: %j",
+    (signals) => {
+      expect(resolveShelf(row({ parkedAt: 100, parkMode: "until-activity" }), { ...quiet, ...signals }, 200)).toBe(
+        "active",
+      );
+    },
+  );
+
+  it("reads a park from before park modes as an ordinary one", () => {
+    expect(parkModeOf(row({ parkedAt: 100 }))).toBe("until-activity");
+    expect(resolveShelf(row({ parkedAt: 100 }), { ...quiet, isWorking: true }, 200)).toBe("active");
+  });
+
+  it("ignores a mode left on a row that no longer parks", () => {
+    const resumed = row({ parkedAt: null, parkMode: "permanent", settledOverride: "active" });
+    expect(parkModeOf(resumed)).toBeNull();
+    expect(resolveShelf(resumed, { ...quiet, isWorking: true }, 200)).toBe("active");
+  });
 });

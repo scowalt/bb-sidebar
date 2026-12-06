@@ -54,6 +54,7 @@ describe("row context menu", () => {
       "Pin",
       "Snooze",
       "Park thread",
+      "Park permanently",
       "Settle",
       "Rename",
       "Regenerate title",

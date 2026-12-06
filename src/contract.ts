@@ -8,7 +8,7 @@ import {
   PROJECT_COLOR_DISPLAYS,
   THREAD_DISPLAYS,
 } from "./sidebar-settings-values";
-import { configuredSnoozePresetError } from "./lifecycle";
+import { configuredSnoozePresetError, type ParkMode } from "./lifecycle";
 import { MAX_INACTIVE_AFTER_HOURS, MIN_INACTIVE_AFTER_HOURS } from "./inactive";
 import { MAX_AUTO_SETTLE_AFTER_DAYS, MIN_AUTO_SETTLE_AFTER_DAYS } from "./auto-settle";
 import { MAX_AUTO_ARCHIVE_AFTER_DAYS, MIN_AUTO_ARCHIVE_AFTER_DAYS } from "./auto-archive";
@@ -61,6 +61,7 @@ export type PortCloseScope = z.infer<typeof portCloseScopeSchema>;
 export type ClosePortsResult = z.infer<typeof closePortsResultSchema>;
 
 const threadIdSchema = z.object({ threadId: z.string().trim().min(1) });
+const parkModeSchema = z.enum(["until-activity", "permanent"]) satisfies z.ZodType<ParkMode>;
 /** bb's own queued retry of the failed turn (`payload.kind === "retry"`), such as provider-retry's. */
 const queuedRetrySchema = z.object({ id: z.string(), sendAt: z.number().nullable(), failed: z.boolean() });
 export type QueuedRetry = z.infer<typeof queuedRetrySchema>;
@@ -321,6 +322,7 @@ export const bbSidebarRpcContract = defineRpcContract({
         z.object({
           threadId: z.string(),
           parkedAt: z.number().nullable().optional(),
+          parkMode: parkModeSchema.nullable().optional(),
           settledAt: z.number().nullable(),
           settledOverride: z.enum(["active", "settled"]).nullable().optional(),
           snoozedUntil: z.number().nullable(),
@@ -337,7 +339,8 @@ export const bbSidebarRpcContract = defineRpcContract({
     output: z.object({ ok: z.boolean(), reclaim: reclaimSchema, undoToken: z.string().uuid() }),
   },
   park: {
-    input: threadIdSchema,
+    // Older clients send no mode and get the park that waits on activity.
+    input: threadIdSchema.extend({ mode: parkModeSchema.optional() }),
     output: z.object({ ok: z.boolean(), reclaim: reclaimSchema }),
   },
   resume: { input: threadIdSchema, output: z.object({ ok: z.boolean() }) },

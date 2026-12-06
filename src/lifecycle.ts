@@ -8,10 +8,19 @@ import type { PluginSidebarThread, PluginSidebarThreadActivity } from "@get-bb/p
  * protocol, and uninstalling the plugin takes its state with it.
  */
 
+/**
+ * How a park ends. "until-activity" waits on someone else and returns with
+ * any new activity. "permanent" stays parked through work and attention, and
+ * shows in Active only while the thread failed or waits on the user.
+ */
+export type ParkMode = "until-activity" | "permanent";
+
 export interface ThreadLifecycleRow {
   threadId: string;
-  /** When the user parked it to wait on someone else. */
+  /** When the user parked it. */
   parkedAt?: number | null;
+  /** Set with `parkedAt`; absent on rows from before permanent parks, which wait on activity. */
+  parkMode?: ParkMode | null;
   /** When the user settled it; null when it is active. */
   settledAt: number | null;
   /** Explicit user choice. Null or absent means policy-owned state. */
@@ -36,6 +45,8 @@ export interface ThreadActivitySignals {
   askingThreadIds?: readonly string[];
   /** A message waits to be sent, or one failed to send. */
   hasQueuedWork: boolean;
+  /** The last turn failed, or a queued message failed to send. */
+  hasFailed: boolean;
   /** Any live work: runtime, workflows, background agents, plan. */
   isWorking: boolean;
   isUnread: boolean;
@@ -202,11 +213,22 @@ export interface ThreadRowWork {
   status: PluginSidebarThread["status"];
 }
 
+/** A failed turn or a failed queued send: the only work that brings back a permanent park. */
+function hasFailed(thread: Pick<ThreadRowWork, "queuedWork" | "status">): boolean {
+  return thread.status === "error" || thread.queuedWork === "failed";
+}
+
+/** How the row parks its thread; null when it does not. Rows from before park modes wait on activity. */
+export function parkModeOf(row: ThreadLifecycleRow | null | undefined): ParkMode | null {
+  return row?.parkedAt == null ? null : (row.parkMode ?? "until-activity");
+}
+
 /** The parking signals for bb's project-thread row: the server's `sidebarThreadSignals`. */
-export function rowParkSignals(thread: ThreadRowWork): ParkSignals {
+export function rowParkSignals(thread: ThreadRowWork): ParkSignals & Pick<ThreadActivitySignals, "hasFailed"> {
   return {
     hasPendingInteraction: thread.hasPendingInteraction,
     hasQueuedWork: thread.queuedWork !== "none",
+    hasFailed: hasFailed(thread),
     isWorking: hasLiveWork(rowActivity(thread.activity), isTurnInFlight(thread.status)),
   };
 }
@@ -224,6 +246,7 @@ export function sidebarThreadSignals(thread: PluginSidebarThread): ThreadActivit
   return {
     hasPendingInteraction: thread.hasPendingInteraction,
     hasQueuedWork: thread.queuedWork !== "none",
+    hasFailed: hasFailed(thread),
     isWorking: isThreadWorking(thread),
     isUnread: thread.isUnread,
     latestAttentionAt: thread.latestAttentionAt,
@@ -238,10 +261,12 @@ export function canParkThread(thread: PluginSidebarThread): boolean {
 /**
  * Which shelf a thread belongs on right now.
  *
- * Order matters. Live work and a raised hand always win, so a parked thread
- * that starts working or asks a question comes straight back; only a question
- * the user snoozed stays put. Then snooze,
- * because a wake time is a stronger statement than a settle. Then settled.
+ * Order matters. A permanent park comes first: only a failure or a raised
+ * hand shows it, and it returns to Parked once those clear. Otherwise live
+ * work and a raised hand always win, so a parked thread that starts working
+ * or asks a question comes straight back; only a question the user snoozed
+ * stays put. Then snooze, because a wake time is a stronger statement than a
+ * settle. Then settled.
  */
 export function resolveShelf(
   row: ThreadLifecycleRow | undefined,
@@ -249,6 +274,7 @@ export function resolveShelf(
   now: number,
 ): ThreadShelf {
   if (row === undefined) return "active";
+  if (parkModeOf(row) === "permanent") return signals.hasFailed || signals.hasPendingInteraction ? "active" : "parked";
   if (!canPark({ ...signals, hasPendingInteraction: asksSomethingNew(row, signals) })) return "active";
 
   if (row.parkedAt != null) {

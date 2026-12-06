@@ -10,6 +10,7 @@ import {
 const idle = {
   hasPendingInteraction: false,
   hasQueuedWork: false,
+  hasFailed: false,
   isWorking: false,
   isUnread: false,
   latestAttentionAt: 1,

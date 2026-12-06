@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { renderSlot } from "./test-slot";
+import {
+  defaultSidebarSettings,
+  inbox,
+  listProps,
+  loadInboxApp,
+  SETTLED_NOTHING,
+  thread,
+  toastMocks,
+} from "./test-inbox";
+
+vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
+
+await loadInboxApp();
+
+const projects = [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }];
+const parkedPermanently = { threadId: "sms", parkedAt: 1, parkMode: "permanent" };
+
+function renderInbox(sms: Partial<PluginSidebarThread>, rows: unknown[] = []) {
+  const park = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING }));
+  const resume = vi.fn(() => ({ ok: true }));
+  const rendered = renderSlot(inbox, listProps, {
+    sidebarThreads: { status: "ready", threads: [thread({ id: "sms", title: "Texts", ...sms })], projects },
+    rpc: {
+      getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false }),
+      listLifecycle: () => ({ rows }),
+      park,
+      resume,
+    },
+  });
+  return { rendered, park, resume };
+}
+
+async function menuItems(element: HTMLElement) {
+  fireEvent.contextMenu(element);
+  const menu = await screen.findByRole("menu", { name: "Thread actions" });
+  return within(menu)
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+}
+
+const shelfTitles = async (name: string) =>
+  within(await screen.findByRole("region", { name }))
+    .queryAllByRole("link")
+    .map((link) => link.getAttribute("aria-label"));
+
+describe("Park permanently", () => {
+  it("is offered for a working thread that cannot be parked until activity, and Undo resumes it", async () => {
+    const { park, resume } = renderInbox({ status: "active", indicator: "runtime" });
+    const items = await menuItems(await screen.findByText("Texts"));
+    expect(items).toContain("Park permanently");
+    expect(items).not.toContain("Park thread");
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Park permanently" }));
+    await waitFor(() => expect(park).toHaveBeenCalledWith({ threadId: "sms", mode: "permanent" }));
+    const toast = toastMocks.success.mock.calls.find(([message]) => message === "Thread parked permanently");
+    act(() => toast![1].action.onClick());
+    await waitFor(() => expect(resume).toHaveBeenCalledWith({ threadId: "sms" }));
+  });
+
+  it("keeps a working, unread thread on Parked, labelled Permanent", async () => {
+    renderInbox({ status: "active", indicator: "runtime", isUnread: true, latestAttentionAt: Date.now() }, [
+      parkedPermanently,
+    ]);
+    const shelf = await screen.findByRole("region", { name: "Parked" });
+    fireEvent.click(within(shelf).getByRole("button"));
+    expect(await shelfTitles("Parked")).toEqual(["bb · Texts"]);
+    expect(within(shelf).getByText("Permanent")).toBeDefined();
+    const items = await menuItems(within(shelf).getByText("Texts"));
+    expect(items).toContain("Resume");
+    expect(items).not.toContain("Park permanently");
+  });
+
+  it("shows a failed thread in Active with Resume, which parks it permanently again on Undo", async () => {
+    const { park, resume } = renderInbox({ status: "error", indicator: "unread-error", isUnread: true }, [
+      parkedPermanently,
+    ]);
+    expect(await shelfTitles("Active")).toEqual(["Texts"]);
+    const items = await menuItems(screen.getByText("Texts"));
+    expect(items).toContain("Resume");
+    expect(items).not.toContain("Park permanently");
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "Resume" }));
+    await waitFor(() => expect(resume).toHaveBeenCalledWith({ threadId: "sms" }));
+    const toast = toastMocks.success.mock.calls.find(([message]) => message === "Thread returned to the inbox");
+    act(() => toast![1].action.onClick());
+    await waitFor(() => expect(park).toHaveBeenCalledWith({ threadId: "sms", mode: "permanent" }));
+  });
+});
