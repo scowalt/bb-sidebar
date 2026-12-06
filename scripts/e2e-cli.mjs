@@ -86,6 +86,18 @@ try {
     expect((await sidebar(["resume", "--thread", c.id])).code === 0, "resume exit");
     expect((await shelves()).get(c.id).shelf === "active", "not active");
   });
+  await step("park --permanent shows the park kind, and resume ends it", async () => {
+    const park = await sidebar(["park", "--permanent", "--thread", c.id]);
+    expect(park.code === 0 && park.stdout.includes("permanently"), park.stdout + park.stderr);
+    const listed = (await shelves()).get(c.id);
+    expect(listed.shelf === "parked" && listed.parkMode === "permanent", JSON.stringify(listed));
+    const text = await sidebar(["list", "--all", "--state", "parked"]);
+    expect(text.stdout.includes(`${c.id}\tparked permanently`), text.stdout);
+    expect((await rows()).get(c.id)?.parkMode === "permanent", "row has no permanent park");
+    expect((await sidebar(["resume", "--thread", c.id])).code === 0, "resume exit");
+    expect((await shelves()).get(c.id).shelf === "active", "not active");
+    expect((await rows()).get(c.id)?.parkMode === undefined, "resume kept the park mode");
+  });
   await step("pin a top-level thread", async () => {
     expect((await sidebar(["pin", "--thread", a.id])).code === 0, "pin exit");
     expect((await shelves()).get(a.id).pinned === true, "not pinned");
