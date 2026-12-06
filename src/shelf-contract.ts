@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parkModeSchema } from "./shelf-schemas";
 
 export const threadIdSchema = z.object({ threadId: z.string().trim().min(1) });
 export const revisionSchema = z.string().uuid();
@@ -26,7 +27,11 @@ export const shelfContract = {
     input: fileAwayInput,
     output: z.object({ ok: z.boolean(), undoToken: z.string().uuid(), ...released }),
   },
-  park: { input: fileAwayInput, output: shelfResult.extend(released) },
+  park: {
+    // Older clients send no mode and get the park that waits on activity.
+    input: fileAwayInput.extend({ mode: parkModeSchema.optional() }),
+    output: shelfResult.extend(released),
+  },
   snooze: {
     input: fileAwayInput.extend({
       // Absolute wake time, so a snooze means the same thing on every device.

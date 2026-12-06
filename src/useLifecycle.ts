@@ -20,7 +20,8 @@ import {
   parkBlocker,
   type ParkBlocker,
   formatSnoozeWakeTime,
-  nextWakeDelayMs,
+  type ParkMode,
+  parkModeOf,
   resolveRowShelf,
   resolveWakeReason,
   placementSignals,
@@ -29,12 +30,14 @@ import {
   type ThreadShelf,
   waitsOnlyOnScheduledSends,
 } from "./lifecycle";
+import { nextWakeDelayMs } from "./snooze-time";
 import { askingThreadsByThread, threadsWithAskingDescendants } from "./child-status";
 import { resolveThreadTitlesIn, threadDisplayTitle } from "./inbox";
 import { threadTreeIds } from "./thread-tree";
 import { useLimitActions } from "./RateLimits";
 import { limitOf } from "./rate-limit-labels";
 import type { LifecycleRows } from "./useLifecycleRows";
+import type { RowContextMenuProps } from "./RowContextMenu";
 
 export interface SettleAnimation {
   cancel(): void;
@@ -56,7 +59,9 @@ export interface LifecycleApi {
   wokeFor(thread: PluginSidebarThread): boolean;
   acknowledgeWake(threadId: string): Promise<boolean>;
   parkedAtFor(thread: PluginSidebarThread): number | null;
-  park(threadId: string): Promise<boolean>;
+  /** How the thread is parked, even while a permanent park shows it in Active; null when not parked. */
+  parkModeFor(thread: PluginSidebarThread): ParkMode | null;
+  park(threadId: string, mode?: ParkMode): Promise<boolean>;
   resume(threadId: string): Promise<boolean>;
   settle(threadId: string, animation?: SettleAnimation): Promise<boolean>;
   unsettle(threadId: string): Promise<boolean>;
@@ -68,9 +73,10 @@ type LifecycleMutation = "park" | "resume" | "settle" | "unsettle" | "snooze" | 
 type LifecycleMutationRequest = { expectedRevision?: string } & (
   | { method: "snooze"; threadId: string; snoozedUntil: number }
   | { method: "settle"; threadId: string; animation?: SettleAnimation }
+  | { method: "park"; threadId: string; mode: ParkMode }
   | { method: "unsettle"; threadId: string; undoToken?: string }
   | {
-      method: Exclude<LifecycleMutation, "snooze" | "unsettle" | "settle">;
+      method: Exclude<LifecycleMutation, "snooze" | "unsettle" | "settle" | "park">;
       threadId: string;
     }
 );
@@ -103,10 +109,26 @@ export function useRowStatusRuns(threadId: string): boolean {
   return useSidebarThreadRowStatus(threadId)?.tone === "running";
 }
 
-export function useCardShelving(lifecycle: LifecycleApi, thread: PluginSidebarThread) {
+/**
+ * What an Active card offers to file its thread away. A permanent park needs
+ * no idle thread, so the card offers it while the thread works, and offers
+ * Resume instead while a failure or a question shows a permanent park here.
+ */
+export function useCardShelving(
+  lifecycle: LifecycleApi,
+  thread: PluginSidebarThread,
+  parkThread: (thread: PluginSidebarThread, mode?: ParkMode) => void,
+) {
   const runs = useRowStatusRuns(thread.id);
   const canArchive = lifecycle.canPark(thread);
-  return { canArchive, canShelve: !runs && canArchive, canSnooze: !runs && lifecycle.canSnooze(thread) };
+  const canShelve = !runs && canArchive;
+  const parkedPermanently = lifecycle.parkModeFor(thread) === "permanent";
+  const parkMenu: Pick<RowContextMenuProps, "onPark" | "onParkPermanently" | "onResume"> = {
+    onPark: canShelve && !parkedPermanently ? () => parkThread(thread) : undefined,
+    onParkPermanently: parkedPermanently ? undefined : () => parkThread(thread, "permanent"),
+    onResume: parkedPermanently ? () => void lifecycle.resume(thread.id) : undefined,
+  };
+  return { canArchive, canShelve, canSnooze: !runs && lifecycle.canSnooze(thread), parkMenu };
 }
 
 /**
@@ -211,9 +233,10 @@ export function useLifecycle(
     // channel, and that subscription refreshes every client after success.
     const mutate = async (request: LifecycleMutationRequest): Promise<boolean> => {
       const { method, threadId } = request;
-      // Every way to shelve a thread ends here, Undo included.
+      // Every way to shelve a thread ends here, Undo included. A permanent
+      // park waits on nothing a running row status reports, so it goes ahead.
       const running =
-        method === "park" || method === "snooze" || method === "settle"
+        (method === "park" && request.mode !== "permanent") || method === "snooze" || method === "settle"
           ? runningRowStatusThread(threadId, method === "settle", latestThreads.current, latestRowStatuses.current)
           : undefined;
       if (running) {
@@ -236,6 +259,8 @@ export function useLifecycle(
       const unsnoozeWakeAt = method === "unsnooze" ? (row?.snoozedUntil ?? null) : null;
       const expectedRevision = request.expectedRevision ?? (method === "unsnooze" ? row?.revision : undefined);
       const input = { threadId, ...(expectedRevision && { expectedRevision }) };
+      // Undo of a Resume parks the thread again the way it was parked.
+      const resumedMode = method === "resume" ? parkModeOf(row) : null;
       // Moving on must not wait for the thread's machine to stop its agent.
       const fileAway = { ...input, replyWhenSaved: true as const };
       const released = (result: { reclaim?: ReclaimSummary; reclaimToken?: string }) =>
@@ -251,7 +276,8 @@ export function useLifecycle(
           const result =
             method === "snooze"
               ? await rpc.call("snooze", { ...fileAway, snoozedUntil: request.snoozedUntil })
-              : await rpc.call("park", fileAway);
+              : // An ordinary park sends no mode, as before park modes.
+                await rpc.call("park", { ...fileAway, ...(request.mode === "permanent" && { mode: request.mode }) });
           revision = result.revision;
           reclaim = released(result);
         } else if (method === "settle") {
@@ -292,10 +318,12 @@ export function useLifecycle(
           : undefined;
 
       if (method === "resume") {
-        toast.success(SUCCESS_MESSAGE.resume, { action: undo({ method: "park", threadId }) });
+        toast.success(SUCCESS_MESSAGE.resume, {
+          action: undo({ method: "park", threadId, mode: resumedMode ?? "until-activity" }),
+        });
       } else if (method === "park") {
         void confirmShelved(
-          SUCCESS_MESSAGE.park,
+          request.mode === "permanent" ? "Thread parked permanently" : SUCCESS_MESSAGE.park,
           { describe: (reminder) => reminder, action: undo({ method: "resume", threadId }), isCurrent },
           reclaim,
         );
@@ -403,7 +431,8 @@ export function useLifecycle(
       snoozeBlocker: (thread) => snoozeBlocker(signalsFor(thread), waitsOnlyOnScheduled(thread)),
       wakeAtFor: (thread) => rows.get(thread.id)?.snoozedUntil ?? null,
       parkedAtFor: (thread) => rows.get(thread.id)?.parkedAt ?? null,
-      park: (threadId) => mutate({ method: "park", threadId }),
+      parkModeFor: (thread) => parkModeOf(rows.get(thread.id)),
+      park: (threadId, mode = "until-activity") => mutate({ method: "park", threadId, mode }),
       resume: (threadId) => mutate({ method: "resume", threadId }),
       settledAtFor: (thread) => rows.get(thread.id)?.settledAt ?? null,
       returnedFor: (thread) => rows.get(thread.id)?.returnToken != null,

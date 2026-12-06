@@ -16,6 +16,8 @@ import { MAX_AUTO_ARCHIVE_AFTER_DAYS, MIN_AUTO_ARCHIVE_AFTER_DAYS } from "./auto
 import { revisionSchema, shelfContract, threadIdSchema } from "./shelf-contract";
 import { threadPullRequestsSchema } from "./pull-request-schemas";
 import { pullRequestsTag } from "./rpc-tags";
+import { scheduledSendsSchema, shelfRowFields } from "./shelf-schemas";
+export type { ScheduledSends } from "./shelf-schemas";
 export { SIDEBAR_SETTINGS_CHANNEL, PROJECT_ICONS_CHANNEL, RATE_LIMITS_CHANNEL } from "./realtime-channels";
 
 export const openPortSchema = z.object({
@@ -79,12 +81,6 @@ export type ThreadLimitState = z.infer<typeof threadLimitStateSchema>;
  */
 const threadRecoveryStateSchema = z.union([threadLimitStateSchema, z.object({ retry: queuedRetrySchema }).strict()]);
 export type ThreadRecoveryState = z.infer<typeof threadRecoveryStateSchema>;
-/**
- * Per thread, the earliest send of a queue that holds only messages scheduled
- * for later, or null when anything else is queued.
- */
-const scheduledSendsSchema = z.record(z.string(), z.number().nullable());
-export type ScheduledSends = z.infer<typeof scheduledSendsSchema>;
 
 const orderedThreadIdsSchema = z
   .array(z.string().trim().min(1))
@@ -344,8 +340,7 @@ export const bbSidebarRpcContract = defineRpcContract({
           revision: revisionSchema.optional(),
           returnToken: revisionSchema.optional(),
           continueMessageId: z.string().optional(),
-          snoozePending: z.boolean().optional(),
-          snoozedQuestionThreadIds: z.array(z.string()).optional(),
+          ...shelfRowFields,
         }),
       ),
     }),
