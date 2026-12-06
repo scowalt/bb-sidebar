@@ -183,6 +183,7 @@ export function threadsWithAskingDescendants(threads: readonly PluginSidebarThre
  * any thread shape, given what counts as asking. The server's thread lists
  * have no row indicator, so the server asks with `hasPendingInteraction`
  * alone, and so does the app where it compares with the server's record.
+ * Failures (`hasFailed`) roll up to ancestors through it the same way.
  */
 export function askingThreadsByThread<
   T extends { readonly id: string; readonly parentThreadId: string | null; readonly isArchived?: boolean },

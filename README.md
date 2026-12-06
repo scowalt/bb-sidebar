@@ -21,7 +21,7 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Keep threads in you
 
 Use **Park thread** when you’re waiting on someone else. Opening a parked thread leaves it parked. Choose **Resume** to bring it back to Active, or let new thread activity bring it back automatically. A pinned thread keeps its pin while it’s parked or snoozed, then returns to its old place in Pinned. Settling unpins it.
 
-Use **Park permanently** for a thread you only want to see when something goes wrong, such as one a bridge or schedule keeps sending messages to. It stays in Parked through new messages, unread replies, and running turns, and you can park it while it works. It shows in Active only while its last turn failed, a queued message failed to send, or it waits on your answer or approval, and goes back to Parked once that clears. **Resume** ends it, from Parked or from Active. From the command line, run `bb sidebar park --permanent`.
+Use **Park permanently** for a thread you only want to see when something goes wrong, such as one a bridge or schedule keeps sending messages to. It stays in Parked through new messages, unread replies, and running turns, and you can park it while it works. It shows in Active only while its last turn failed, a queued message failed to send, or it waits on your answer or approval, or while one of its child threads at any depth does, and goes back to Parked once that clears. Work and unread replies in its children leave it parked. **Resume** ends it, from Parked or from Active. From the command line, run `bb sidebar park --permanent`.
 
 Use **Parent** in a thread’s context menu to find a parent across projects. Choose **None** to remove the parent.
 
