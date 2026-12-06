@@ -20,11 +20,11 @@ const parkedPermanently = { threadId: "sms", parkedAt: 1, parkMode: "permanent" 
 const parkRevision = "00000000-0000-4000-8000-000000000001";
 const resumeRevision = "00000000-0000-4000-8000-000000000002";
 
-function renderInbox(sms: Partial<PluginSidebarThread>, rows: unknown[] = []) {
+function renderInbox(sms: Partial<PluginSidebarThread>, rows: unknown[] = [], others: PluginSidebarThread[] = []) {
   const park = vi.fn((_input: unknown) => ({ ok: true, revision: parkRevision, reclaim: SETTLED_NOTHING }));
   const resume = vi.fn((_input: unknown) => ({ ok: true, revision: resumeRevision }));
   const rendered = renderSlot(inbox, listProps, {
-    sidebarThreads: { status: "ready", threads: [thread({ id: "sms", title: "Texts", ...sms })], projects },
+    sidebarThreads: { status: "ready", threads: [thread({ id: "sms", title: "Texts", ...sms }), ...others], projects },
     rpc: {
       getSidebarSettings: () => ({ ...defaultSidebarSettings, inactiveThreadsEnabled: false }),
       listLifecycle: () => ({ rows }),
@@ -95,5 +95,28 @@ describe("Park permanently", () => {
     await waitFor(() =>
       expect(park).toHaveBeenCalledWith({ threadId: "sms", expectedRevision: resumeRevision, mode: "permanent" }),
     );
+  });
+
+  it.each<[string, string, Partial<PluginSidebarThread>]>([
+    ["failed turn", "Active", { status: "error", indicator: "unread-error", isUnread: true }],
+    ["failed queued send", "Active", { queuedWork: "failed", indicator: "queued-failed" }],
+    [
+      "running, unread turn",
+      "Parked",
+      { status: "active", indicator: "runtime", isUnread: true, latestAttentionAt: Date.now() },
+    ],
+  ])("follows a grandchild's %s: its tree goes to %s", async (_, shelf, grandchild) => {
+    renderInbox(
+      {},
+      [parkedPermanently],
+      [
+        thread({ id: "kid", title: "Subagent", parentThreadId: "sms" }),
+        thread({ id: "grandkid", title: "Sub-subagent", parentThreadId: "kid", ...grandchild }),
+      ],
+    );
+    const region = await screen.findByRole("region", { name: shelf });
+    if (shelf === "Parked") fireEvent.click(within(region).getByRole("button"));
+    expect(await shelfTitles(shelf)).toContain(shelf === "Parked" ? "bb · Texts" : "Texts");
+    expect(screen.queryByRole("region", { name: shelf === "Parked" ? "Active" : "Parked" })).toBeNull();
   });
 });

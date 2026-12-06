@@ -81,6 +81,8 @@ The suite seeds four fixed-title threads using CLI `thread spawn --prompt ''`
 with Codex and the scratch checkout. The launcher and per-test seeds wait for
 `turn/started` before sending `thread stop`. The scratch Codex model endpoint
 holds its response stream open on loopback until the turn is cancelled.
+A thread whose messages name `FAIL_FIXTURE_TURN` gets a request error instead,
+so its turn fails, until a later message names `RECOVER_FIXTURE_TURN`.
 Each must reach `idle`, have an environment, have no queued messages, and have
 no item/output/tool events or provider errors. Metadata warnings, account
 announcements, and rate-limit updates are allowed.
