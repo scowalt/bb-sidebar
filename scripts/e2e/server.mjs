@@ -156,9 +156,21 @@ export async function startScratchServer() {
     fixtureServer = createHttpServer((request, response) => {
       // Keep a real Codex turn running until the fixture cancels it.
       if (request.method === "POST" && request.url === "/v1/responses") {
-        request.resume();
-        response.writeHead(200, { "content-type": "text/event-stream" });
-        response.flushHeaders();
+        // A thread whose messages name FAIL_FIXTURE_TURN gets a request error, so
+        // its turns fail, until a later message names RECOVER_FIXTURE_TURN.
+        let body = "";
+        request.on("data", (chunk) => {
+          body += chunk;
+        });
+        request.on("end", () => {
+          if (body.includes("FAIL_FIXTURE_TURN") && !body.includes("RECOVER_FIXTURE_TURN")) {
+            response.writeHead(400, { "content-type": "application/json" });
+            response.end(JSON.stringify({ error: { message: "Fixture turn failed", type: "invalid_request_error" } }));
+            return;
+          }
+          response.writeHead(200, { "content-type": "text/event-stream" });
+          response.flushHeaders();
+        });
         return;
       }
       if (request.url !== "/marketplace.json") {

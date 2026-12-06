@@ -37,7 +37,7 @@ Parking or snoozing a pinned thread keeps its pin. It waits on Parked or Snoozed
 
 **Wake now**, **Resume** and **Un-settle** keep an old thread out of Inactive until you open it. This survives a reload and adds no Woke badge. The command palette can snooze or wake the open thread even when your project or machine filter hides it. For nested threads, it names the parent to act on.
 
-Use **Park permanently** for a thread you only want to see when something goes wrong, such as one a bridge or schedule keeps sending messages to. It stays in Parked through new messages, unread replies, and running turns, and you can park it while it works. It shows in Active only while its last turn failed, a queued message failed to send, or it waits on your answer or approval, and goes back to Parked once that clears. **Resume** ends it, from Parked or from Active. From the command line, run `bb sidebar park --permanent`.
+Use **Park permanently** for a thread you only want to see when something goes wrong, such as one a bridge or schedule keeps sending messages to. It stays in Parked through new messages, unread replies, and running turns, and you can park it while it works. It shows in Active only while its last turn failed, a queued message failed to send, or it waits on your answer or approval, or while one of its child threads at any depth does, and goes back to Parked once that clears. Work and unread replies in its children leave it parked. **Resume** ends it, from Parked or from Active. From the command line, run `bb sidebar park --permanent`.
 
 Use **Parent** in a thread's context menu to search threads in the same project, choose a parent, or select **None** to remove it. The current parent is checked; the thread itself and its descendants are excluded.
 
