@@ -81,7 +81,8 @@ test("a child's failed turn reads Failed in its row until its next turn", async 
       parent.id,
     ]);
     childId = child.id ?? child.thread?.id;
-    await cli(["thread", "wait", childId, "--status", "error", "--timeout", "60s"]);
+    // Under cli()'s 30 s limit, so bb's own timeout reports a slow turn.
+    await cli(["thread", "wait", childId, "--status", "error", "--timeout", "25s"]);
     const row = shelf(page, "Active")
       .getByRole("listitem")
       .filter({ has: page.getByRole("link", { name: parent.title, exact: true }) });

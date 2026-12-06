@@ -9,7 +9,13 @@ import {
 import { StillThreadStatusGlyph } from "./StillThreadStatusGlyph";
 import { useCallback, useMemo } from "react";
 import { resolveThreadStatus } from "./bb-sdk";
-import { isKnownIndicator, unhandledIndicator, withChildFailure, type ThreadWorking } from "./child-status";
+import {
+  isFailedChild,
+  isKnownIndicator,
+  unhandledIndicator,
+  withChildFailure,
+  type ThreadWorking,
+} from "./child-status";
 import { isThreadWorkingForDisplay } from "./working-tree";
 import { cn } from "./lib/utils";
 import { relativeTimeLabel } from "./relative-time";
@@ -156,13 +162,7 @@ export function threadRowStatus(
   limited: boolean,
   hasUnsubmittedDraft: boolean,
 ): PluginSidebarThreadRowStatus | null {
-  if (
-    !rowStatus ||
-    limited ||
-    thread.hasPendingInteraction ||
-    thread.queuedWork === "failed" ||
-    withChildFailure(thread) !== thread
-  )
+  if (!rowStatus || limited || thread.hasPendingInteraction || thread.queuedWork === "failed" || isFailedChild(thread))
     return null;
   return resolveThreadStatus({ thread, hiddenThreads: [], hasUnsubmittedDraft, rowStatus }).rowStatus;
 }
@@ -177,8 +177,7 @@ export function threadRowStatus(
  * A child's failed turn outranks the draft, as a failure does in bb's resolver.
  */
 export function threadWithDraft(thread: PluginSidebarThread, hasUnsubmittedDraft: boolean): PluginSidebarThread {
-  const failedChild = withChildFailure(thread);
-  if (failedChild !== thread) return failedChild;
+  if (isFailedChild(thread)) return withChildFailure(thread);
   // Not decided yet: a kind this build does not know cannot be worded, so a
   // waiting message reads "Queued" there. bb's result under a draft would
   // replace that wording, so such a thread keeps its indicator.

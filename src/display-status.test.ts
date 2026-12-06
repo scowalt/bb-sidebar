@@ -5,7 +5,7 @@ import type {
   PluginSidebarThreadRowStatus,
 } from "@get-bb/plugin-sdk/app";
 import { resolveThreadStatus } from "./bb-sdk";
-import { childStatusKind, childSubtree, isKnownIndicator, threadAsksForInput } from "./child-status";
+import { childStatusKind, childSubtree, isFailedChild, isKnownIndicator, threadAsksForInput } from "./child-status";
 import { isThreadWorking } from "./lifecycle";
 import { threadRowStatus, threadShortStatus, threadWithDraft } from "./StatusSlot";
 import { idleSidebarThreadFields } from "./test-fixtures";
@@ -23,8 +23,6 @@ import { isThreadWorkingForDisplay, isWorkingTree } from "./working-tree";
  */
 
 const CHILD_FAILURE = "a child's failed turn, which bb never marks unread-error";
-
-const isFailedChild = (thread: PluginSidebarThread) => thread.parentThreadId !== null && thread.status === "error";
 
 // The sidebar's rules before bb's resolver, frozen as the baseline.
 const OLD = {

@@ -157,15 +157,20 @@ export function childStatusIndicator(kind: ChildStatusKind): PluginSidebarThread
   }
 }
 
+/** Whether a child thread's last turn failed. bb's resolver gives it no indicator for that. */
+export function isFailedChild(thread: Pick<PluginSidebarThread, "parentThreadId" | "status">): boolean {
+  return thread.parentThreadId !== null && thread.status === "error";
+}
+
 /**
- * A child whose last turn failed, drawn the way bb draws a top-level thread's
- * unread failure: "unread-error", over every other indicator and over another
- * plugin's row status. bb's resolver keeps unread state for top-level threads
- * only, so the child arrives without it. As on the parent's badge, it shows
- * until the child's next turn.
+ * A failed child as its row draws it: "unread-error", which in bb's resolver
+ * outranks every other indicator and another plugin's row status. bb keeps
+ * that indicator for unread top-level threads; a child gets it until its next
+ * turn whether read or not, as on the parent's badge, so the label leaves out
+ * bb's "Unread".
  */
 export function withChildFailure(thread: PluginSidebarThread): PluginSidebarThread {
-  if (thread.parentThreadId === null || thread.status !== "error") return thread;
+  if (!isFailedChild(thread)) return thread;
   return { ...thread, indicator: "unread-error", indicatorLabel: "Thread failed" };
 }
 
