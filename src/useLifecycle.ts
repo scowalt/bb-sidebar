@@ -118,7 +118,7 @@ export function useCardShelving(
   const canShelve = !runs && canArchive;
   const parkedPermanently = lifecycle.parkModeFor(thread) === "permanent";
   const parkMenu: Pick<RowContextMenuProps, "onPark" | "onParkPermanently" | "onResume"> = {
-    onPark: canShelve ? () => parkThread(thread) : undefined,
+    onPark: canShelve && !parkedPermanently ? () => parkThread(thread) : undefined,
     onParkPermanently: parkedPermanently ? undefined : () => parkThread(thread, "permanent"),
     onResume: parkedPermanently ? () => void lifecycle.resume(thread.id) : undefined,
   };

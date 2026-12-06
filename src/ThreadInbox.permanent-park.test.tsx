@@ -82,7 +82,9 @@ describe("Park permanently", () => {
     expect(await shelfTitles("Active")).toEqual(["Texts"]);
     const items = await menuItems(screen.getByText("Texts"));
     expect(items).toContain("Resume");
+    // Neither park would say what it changes: one is already in place, the other would end it.
     expect(items).not.toContain("Park permanently");
+    expect(items).not.toContain("Park thread");
 
     fireEvent.click(screen.getByRole("menuitem", { name: "Resume" }));
     await waitFor(() => expect(resume).toHaveBeenCalledWith({ threadId: "sms" }));
