@@ -9,7 +9,13 @@ import {
 import { StillThreadStatusGlyph } from "./StillThreadStatusGlyph";
 import { useCallback, useMemo } from "react";
 import { resolveThreadStatus } from "./bb-sdk";
-import { isKnownIndicator, unhandledIndicator, type ThreadWorking } from "./child-status";
+import {
+  isFailedChild,
+  isKnownIndicator,
+  unhandledIndicator,
+  withChildFailure,
+  type ThreadWorking,
+} from "./child-status";
 import { isThreadWorkingForDisplay } from "./working-tree";
 import { cn } from "./lib/utils";
 import { relativeTimeLabel } from "./relative-time";
@@ -156,7 +162,8 @@ export function threadRowStatus(
   limited: boolean,
   hasUnsubmittedDraft: boolean,
 ): PluginSidebarThreadRowStatus | null {
-  if (!rowStatus || limited || thread.hasPendingInteraction || thread.queuedWork === "failed") return null;
+  if (!rowStatus || limited || thread.hasPendingInteraction || thread.queuedWork === "failed" || isFailedChild(thread))
+    return null;
   return resolveThreadStatus({ thread, hiddenThreads: [], hasUnsubmittedDraft, rowStatus }).rowStatus;
 }
 
@@ -167,8 +174,10 @@ export function threadRowStatus(
  * thread with a draft becomes "working-draft" and an otherwise quiet one
  * "draft". The row status is left out of this call only because bb's `label`
  * would then name it instead of the indicator; it never changes `indicator`.
+ * A child's failed turn outranks the draft, as a failure does in bb's resolver.
  */
 export function threadWithDraft(thread: PluginSidebarThread, hasUnsubmittedDraft: boolean): PluginSidebarThread {
+  if (isFailedChild(thread)) return withChildFailure(thread);
   // Not decided yet: a kind this build does not know cannot be worded, so a
   // waiting message reads "Queued" there. bb's result under a draft would
   // replace that wording, so such a thread keeps its indicator.
@@ -177,7 +186,7 @@ export function threadWithDraft(thread: PluginSidebarThread, hasUnsubmittedDraft
   return indicator === thread.indicator ? thread : { ...thread, indicator, indicatorLabel: label };
 }
 
-/** The thread as its row should draw it, with this client's draft folded in. */
+/** The thread as its row should draw it: this client's draft and a child's failed turn folded in. */
 export function useThreadWithDraft(thread: PluginSidebarThread): PluginSidebarThread {
   const { hasUnsubmittedDraft } = useSidebarThreadDraft(thread.id);
   return useMemo(() => threadWithDraft(thread, hasUnsubmittedDraft), [thread, hasUnsubmittedDraft]);
