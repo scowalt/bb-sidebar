@@ -5,7 +5,7 @@ import type {
   PluginSidebarThreadRowStatus,
 } from "@get-bb/plugin-sdk/app";
 import { resolveThreadStatus } from "./bb-sdk";
-import { childStatusKind, childSubtree, isKnownIndicator, threadAsksForInput } from "./child-status";
+import { childStatusKind, childSubtree, isFailedChild, isKnownIndicator, threadAsksForInput } from "./child-status";
 import { isThreadWorking } from "./lifecycle";
 import { threadRowStatus, threadShortStatus, threadWithDraft } from "./StatusSlot";
 import { idleSidebarThreadFields } from "./test-fixtures";
@@ -18,8 +18,11 @@ import { isThreadWorkingForDisplay, isWorkingTree } from "./working-tree";
  * behaviour change: a thread that is not running yet or whose machine is
  * disconnected stops counting as working for display, and another plugin's
  * running status starts to. A child's failed turn also counts as failed,
- * since bb's resolver never marks a child unread. Anything else fails the test.
+ * on the parent's badge and in its own row, since bb's resolver never marks a
+ * child unread. Anything else fails the test.
  */
+
+const CHILD_FAILURE = "a child's failed turn, which bb never marks unread-error";
 
 // The sidebar's rules before bb's resolver, frozen as the baseline.
 const OLD = {
@@ -117,6 +120,11 @@ function slot(
 const SIDEBAR_PRIORITIES = ["Needs you", "Send failed", "Queued", "provider limit"];
 
 function slotReason(listed: PluginSidebarThread, hasDraft: boolean, before: string, after: string): string {
+  // As a top-level thread's unread failure does, it outranks "Queued" too.
+  if (isFailedChild(listed) && after === "Failed") return CHILD_FAILURE;
+  // A running runtime no longer keeps the limit warning off, as on a top-level failure.
+  if (isFailedChild(listed) && after === "provider limit" && !emitted(listed.status, listed.runtimeStatus))
+    return `${CHILD_FAILURE}, over a running runtime bb never emits`;
   if (SIDEBAR_PRIORITIES.some((words) => before.startsWith(words) || after.startsWith(words)))
     return "unexpected: one of the sidebar's own priorities changed";
   if (!hasDraft) return "unexpected";
@@ -197,8 +205,7 @@ const idleParent = {
 /** Why a difference is allowed, or "unexpected". */
 function reason(thread: PluginSidebarThread, rowStatus: string, before: unknown, after: unknown): string {
   const counts = Object.values(thread.activity).some((count) => count > 0);
-  if (after === "failed" && thread.parentThreadId !== null && thread.status === "error")
-    return "a child's failed turn, which bb never marks unread-error";
+  if (after === "failed" && isFailedChild(thread)) return CHILD_FAILURE;
   if (rowStatus === "running" && (before === false || before === null) && (after === true || after === "working"))
     return "D2: another plugin's running status counts as working";
   if (
@@ -265,7 +272,11 @@ function differences() {
       add(
         pair,
         `draft indicator (${level}, listed ${thread.indicator})`,
-        owner ? "owner: bb's working-draft over an unread result or a failed send" : "unexpected",
+        owner
+          ? "owner: bb's working-draft over an unread result or a failed send"
+          : isFailedChild(thread) && after.indicator === "unread-error"
+            ? CHILD_FAILURE
+            : "unexpected",
         before.indicator,
         after.indicator,
       );
@@ -306,16 +317,59 @@ describe("display status against the rules before bb's resolver", () => {
       "emitted | display working (top-level) | D2: another plugin's running status counts as working | false -> true": 6,
       "emitted | display working (top-level) | D2: runtimeStatus pending no longer counts as working | true -> false": 16,
       "emitted | display working (top-level) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 16,
-      'emitted | draft indicator (child, listed queued-failed) | owner: bb\'s working-draft over an unread result or a failed send | "queued-failed" -> "working-draft"': 24,
+      'emitted | draft indicator (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 8,
+      'emitted | draft indicator (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 4,
+      'emitted | draft indicator (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "draft" -> "unread-error"': 2,
+      'emitted | draft indicator (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 48,
+      'emitted | draft indicator (child, listed queued-failed) | a child\'s failed turn, which bb never marks unread-error | "queued-failed" -> "unread-error"': 8,
+      'emitted | draft indicator (child, listed queued-failed) | owner: bb\'s working-draft over an unread result or a failed send | "queued-failed" -> "working-draft"': 18,
+      'emitted | draft indicator (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "queued-waiting" -> "unread-error"': 2,
+      'emitted | draft indicator (child, listed waiting-for-input) | a child\'s failed turn, which bb never marks unread-error | "waiting-for-input" -> "unread-error"': 96,
+      'emitted | draft indicator (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 24,
       'emitted | draft indicator (top-level, listed queued-failed) | owner: bb\'s working-draft over an unread result or a failed send | "queued-failed" -> "working-draft"': 21,
       'emitted | draft indicator (top-level, listed unread-success) | owner: bb\'s working-draft over an unread result or a failed send | "unread-success" -> "working-draft"': 6,
       "emitted | idle parent of this child working (child) | D2: another plugin's running status counts as working | false -> true": 8,
       "emitted | idle parent of this child working (child) | D2: runtimeStatus pending no longer counts as working | true -> false": 16,
       "emitted | idle parent of this child working (child) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 16,
+      'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "Agent [background-agent glyph]" -> "Failed"': 8,
+      'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 8,
+      'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 16,
+      'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 16,
+      'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 16,
+      'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 16,
+      'emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "Command [background-command glyph]" -> "Failed"': 4,
+      'emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 4,
+      'emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 8,
+      'emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 8,
+      'emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 8,
+      'emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 8,
+      'emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "Draft" -> "Failed"': 2,
+      'emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "age" -> "Failed"': 2,
+      'emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 4,
+      'emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 4,
+      'emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 4,
+      'emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 4,
+      'emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 32,
+      'emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "Planning [plan-mode glyph]" -> "Failed"': 32,
+      'emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 64,
+      'emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 64,
+      'emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 64,
+      'emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 64,
+      'emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "Queued" -> "Failed"': 4,
+      'emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 4,
+      'emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 4,
+      'emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 4,
+      'emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 4,
       'emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin done"': 96,
       'emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin failed"': 96,
       'emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin status"': 96,
       'emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Waiting for CI"': 96,
+      'emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 16,
+      'emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "Workflow [workflow glyph]" -> "Failed"': 16,
+      'emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 32,
+      'emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 32,
+      'emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 32,
+      'emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 32,
       'emitted | row (top-level, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin done"': 96,
       'emitted | row (top-level, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin failed"': 96,
       'emitted | row (top-level, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin status"': 96,
@@ -335,7 +389,16 @@ describe("display status against the rules before bb's resolver", () => {
       "never emitted | display working (top-level) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 48,
       "never emitted | display working (top-level) | an in-flight status over runtimeStatus error, which bb never emits | true -> false": 64,
       "never emitted | display working (top-level) | an in-flight status over runtimeStatus idle, which bb never emits | true -> false": 64,
-      'never emitted | draft indicator (child, listed queued-failed) | owner: bb\'s working-draft over an unread result or a failed send | "queued-failed" -> "working-draft"': 120,
+      'never emitted | draft indicator (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 24,
+      'never emitted | draft indicator (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 12,
+      'never emitted | draft indicator (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "draft" -> "unread-error"': 6,
+      'never emitted | draft indicator (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 336,
+      'never emitted | draft indicator (child, listed queued-failed) | a child\'s failed turn, which bb never marks unread-error | "queued-failed" -> "unread-error"': 24,
+      'never emitted | draft indicator (child, listed queued-failed) | owner: bb\'s working-draft over an unread result or a failed send | "queued-failed" -> "working-draft"': 102,
+      'never emitted | draft indicator (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "queued-waiting" -> "unread-error"': 6,
+      'never emitted | draft indicator (child, listed runtime) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 192,
+      'never emitted | draft indicator (child, listed waiting-for-input) | a child\'s failed turn, which bb never marks unread-error | "waiting-for-input" -> "unread-error"': 672,
+      'never emitted | draft indicator (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 72,
       'never emitted | draft indicator (top-level, listed queued-failed) | owner: bb\'s working-draft over an unread result or a failed send | "queued-failed" -> "working-draft"': 111,
       'never emitted | draft indicator (top-level, listed unread-success) | owner: bb\'s working-draft over an unread result or a failed send | "unread-success" -> "working-draft"': 18,
       "never emitted | idle parent of this child working (child) | D2: another plugin's running status counts as working | false -> true": 24,
@@ -343,10 +406,49 @@ describe("display status against the rules before bb's resolver", () => {
       "never emitted | idle parent of this child working (child) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 48,
       "never emitted | idle parent of this child working (child) | an in-flight status over runtimeStatus error, which bb never emits | true -> false": 64,
       "never emitted | idle parent of this child working (child) | an in-flight status over runtimeStatus idle, which bb never emits | true -> false": 64,
-      'never emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin done"': 672,
-      'never emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin failed"': 672,
-      'never emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin status"': 672,
-      'never emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Waiting for CI"': 672,
+      'never emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "Agent [background-agent glyph]" -> "Failed"': 24,
+      'never emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 24,
+      'never emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 48,
+      'never emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 48,
+      'never emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 48,
+      'never emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 48,
+      'never emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "Command [background-command glyph]" -> "Failed"': 12,
+      'never emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 12,
+      'never emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 24,
+      'never emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 24,
+      'never emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 24,
+      'never emitted | row (child, listed background-command) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 24,
+      'never emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "Draft" -> "Failed"': 6,
+      'never emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "age" -> "Failed"': 6,
+      'never emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 12,
+      'never emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 12,
+      'never emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 12,
+      'never emitted | row (child, listed none) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 12,
+      'never emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 224,
+      'never emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "Planning [plan-mode glyph]" -> "Failed"': 224,
+      'never emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 448,
+      'never emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 448,
+      'never emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 448,
+      'never emitted | row (child, listed plan-mode) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 448,
+      'never emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "Queued" -> "Failed"': 12,
+      'never emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 12,
+      'never emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 12,
+      'never emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 12,
+      'never emitted | row (child, listed queued-waiting) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 12,
+      'never emitted | row (child, listed runtime) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 640,
+      'never emitted | row (child, listed runtime) | a child\'s failed turn, which bb never marks unread-error | "Working [runtime glyph]" -> "Failed"': 640,
+      'never emitted | row (child, listed runtime) | a child\'s failed turn, which bb never marks unread-error, over a running runtime bb never emits | "Send failed" -> "provider limit"': 320,
+      'never emitted | row (child, listed runtime) | a child\'s failed turn, which bb never marks unread-error, over a running runtime bb never emits | "Working [runtime glyph]" -> "provider limit"': 640,
+      'never emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin done"': 544,
+      'never emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin failed"': 544,
+      'never emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin status"': 544,
+      'never emitted | row (child, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Waiting for CI"': 544,
+      'never emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 48,
+      'never emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "Workflow [workflow glyph]" -> "Failed"': 48,
+      'never emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 96,
+      'never emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin failed" -> "Failed"': 96,
+      'never emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin status" -> "Failed"': 96,
+      'never emitted | row (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Waiting for CI" -> "Failed"': 96,
       'never emitted | row (top-level, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin done"': 608,
       'never emitted | row (top-level, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin failed"': 608,
       'never emitted | row (top-level, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin status"': 608,
