@@ -15,6 +15,8 @@ import { MAX_AUTO_SETTLE_AFTER_DAYS, MIN_AUTO_SETTLE_AFTER_DAYS } from "./auto-s
 import { MAX_AUTO_ARCHIVE_AFTER_DAYS, MIN_AUTO_ARCHIVE_AFTER_DAYS } from "./auto-archive";
 import { threadPullRequestsSchema } from "./pull-request-schemas";
 import { pullRequestsTag } from "./rpc-tags";
+import { parkModeSchema, scheduledSendsSchema, shelfRowFields } from "./shelf-schemas";
+export type { ScheduledSends } from "./shelf-schemas";
 export { SIDEBAR_SETTINGS_CHANNEL, PROJECT_ICONS_CHANNEL, RATE_LIMITS_CHANNEL } from "./realtime-channels";
 
 export const openPortSchema = z.object({
@@ -85,12 +87,6 @@ export type ThreadLimitState = z.infer<typeof threadLimitStateSchema>;
  */
 const threadRecoveryStateSchema = z.union([threadLimitStateSchema, z.object({ retry: queuedRetrySchema }).strict()]);
 export type ThreadRecoveryState = z.infer<typeof threadRecoveryStateSchema>;
-/**
- * Per thread, the earliest send of a queue that holds only messages scheduled
- * for later, or null when anything else is queued.
- */
-const scheduledSendsSchema = z.record(z.string(), z.number().nullable());
-export type ScheduledSends = z.infer<typeof scheduledSendsSchema>;
 
 /** Counts for the parking toast, returned only to the caller. */
 const reclaimSchema = z.object({
@@ -355,8 +351,7 @@ export const bbSidebarRpcContract = defineRpcContract({
           revision: revisionSchema.optional(),
           returnToken: revisionSchema.optional(),
           continueMessageId: z.string().optional(),
-          snoozePending: z.boolean().optional(),
-          snoozedQuestionThreadIds: z.array(z.string()).optional(),
+          ...shelfRowFields,
         }),
       ),
     }),
@@ -367,7 +362,8 @@ export const bbSidebarRpcContract = defineRpcContract({
     output: z.object({ ok: z.boolean(), reclaim: reclaimSchema, undoToken: z.string().uuid() }),
   },
   park: {
-    input: shelfInput,
+    // Older clients send no mode and get the park that waits on activity.
+    input: shelfInput.extend({ mode: parkModeSchema.optional() }),
     output: shelfResult.extend({ reclaim: reclaimSchema }),
   },
   resume: { input: returnInput, output: shelfResult },
