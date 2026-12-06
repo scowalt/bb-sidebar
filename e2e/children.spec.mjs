@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
-import { seededTest as test } from "./seeds.mjs";
-import { cli, rpc, shelf, link, menu, reset, open } from "./helpers.mjs";
+import { join } from "node:path";
+import { seed, seededTest as test } from "./seeds.mjs";
+import { cli, fixture, rpc, shelf, link, menu, reset, open } from "./helpers.mjs";
 
 test("parent child-thread chip expands and collapses its children", async ({ page, request, family }) => {
   await reset(request);
@@ -51,4 +52,57 @@ test("parent child-thread chip expands and collapses its children", async ({ pag
   const settledChildren = settledRow.getByRole("list", { name: "Child threads", exact: true });
   for (const { title } of children)
     await expect(settledChildren.getByRole("link", { name: new RegExp(title) })).toBeVisible();
+});
+
+test("a child's failed turn reads Failed in its row until its next turn", async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  await reset(request);
+  await open(page);
+  const parent = await seed("Parent of a failing subagent");
+  let childId;
+  try {
+    // The scratch model endpoint rejects this prompt, so the child's turn fails.
+    const child = await cli([
+      "thread",
+      "spawn",
+      "--project",
+      fixture.projectId,
+      "--title",
+      "Failing subagent",
+      "--prompt",
+      "FAIL_FIXTURE_TURN",
+      "--provider",
+      "codex",
+      "--model",
+      "gpt-5",
+      "--environment",
+      join(fixture.env.BB_DATA_DIR, "repo"),
+      "--parent-thread",
+      parent.id,
+    ]);
+    childId = child.id ?? child.thread?.id;
+    await cli(["thread", "wait", childId, "--status", "error", "--timeout", "60s"]);
+    const row = shelf(page, "Active")
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: parent.title, exact: true }) });
+    const chip = row.getByRole("button", { name: /^1 child thread/ });
+    if ((await chip.getAttribute("aria-expanded")) === "false") await chip.click();
+    const childList = row.getByRole("list", { name: "Child threads", exact: true });
+    const childRow = childList.locator("[data-child-thread-row]").filter({ hasText: "Failing subagent" });
+    await expect(childRow).toBeVisible();
+    await row.screenshot({ path: testInfo.outputPath("failed-child-row.png") });
+    // bb gives a child no failure indicator; the row says so the way a top-level row does.
+    await expect(childRow.getByRole("link", { name: "Open child thread: Failing subagent, Failed" })).toBeVisible();
+    await expect(childRow.getByText("Failed", { exact: true })).toBeVisible();
+
+    // Its next turn clears the failure.
+    await cli(["thread", "tell", childId, "RECOVER_FIXTURE_TURN"]);
+    await cli(["thread", "wait", childId, "--status", "active", "--timeout", "30s"]);
+    await expect(childRow.getByText("Failed", { exact: true })).toHaveCount(0);
+    await cli(["thread", "stop", childId]);
+    await cli(["thread", "wait", childId, "--status", "idle", "--timeout", "30s"]);
+  } finally {
+    if (childId) await cli(["thread", "delete", childId, "--yes"]);
+    await cli(["thread", "delete", parent.id, "--yes"]);
+  }
 });

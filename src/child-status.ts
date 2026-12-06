@@ -157,6 +157,18 @@ export function childStatusIndicator(kind: ChildStatusKind): PluginSidebarThread
   }
 }
 
+/**
+ * A child whose last turn failed, drawn the way bb draws a top-level thread's
+ * unread failure: "unread-error", over every other indicator and over another
+ * plugin's row status. bb's resolver keeps unread state for top-level threads
+ * only, so the child arrives without it. As on the parent's badge, it shows
+ * until the child's next turn.
+ */
+export function withChildFailure(thread: PluginSidebarThread): PluginSidebarThread {
+  if (thread.parentThreadId === null || thread.status !== "error") return thread;
+  return { ...thread, indicator: "unread-error", indicatorLabel: "Thread failed" };
+}
+
 /** Whether a thread is blocked on the user: a question, an approval, or a prompt. */
 export function threadAsksForInput(thread: PluginSidebarThread): boolean {
   return thread.hasPendingInteraction || thread.indicator === "waiting-for-input";
