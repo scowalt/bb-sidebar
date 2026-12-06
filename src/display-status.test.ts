@@ -19,7 +19,9 @@ import { isThreadWorkingForDisplay, isWorkingTree } from "./working-tree";
  * disconnected stops counting as working for display, and another plugin's
  * running status starts to. A child's failed turn also counts as failed,
  * on the parent's badge and in its own row, since bb's resolver never marks a
- * child unread. Anything else fails the test.
+ * child unread, and its leftover work (a background command, another
+ * plugin's running status) no longer keeps its parent working. Anything else
+ * fails the test.
  */
 
 const CHILD_FAILURE = "a child's failed turn, which bb never marks unread-error";
@@ -206,6 +208,8 @@ const idleParent = {
 function reason(thread: PluginSidebarThread, rowStatus: string, before: unknown, after: unknown): string {
   const counts = Object.values(thread.activity).some((count) => count > 0);
   if (after === "failed" && isFailedChild(thread)) return CHILD_FAILURE;
+  if (before === true && after === false && isFailedChild(thread))
+    return `${CHILD_FAILURE}: its leftover work no longer keeps its parent working`;
   if (rowStatus === "running" && (before === false || before === null) && (after === true || after === "working"))
     return "D2: another plugin's running status counts as working";
   if (
@@ -328,9 +332,10 @@ describe("display status against the rules before bb's resolver", () => {
       'emitted | draft indicator (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 24,
       'emitted | draft indicator (top-level, listed queued-failed) | owner: bb\'s working-draft over an unread result or a failed send | "queued-failed" -> "working-draft"': 21,
       'emitted | draft indicator (top-level, listed unread-success) | owner: bb\'s working-draft over an unread result or a failed send | "unread-success" -> "working-draft"': 6,
-      "emitted | idle parent of this child working (child) | D2: another plugin's running status counts as working | false -> true": 8,
+      "emitted | idle parent of this child working (child) | D2: another plugin's running status counts as working | false -> true": 4,
       "emitted | idle parent of this child working (child) | D2: runtimeStatus pending no longer counts as working | true -> false": 16,
       "emitted | idle parent of this child working (child) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 16,
+      "emitted | idle parent of this child working (child) | a child's failed turn, which bb never marks unread-error: its leftover work no longer keeps its parent working | true -> false": 300,
       'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "Agent [background-agent glyph]" -> "Failed"': 8,
       'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "Drafting [working-draft glyph]" -> "Failed"': 8,
       'emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "plugin status: Plugin done" -> "Failed"': 16,
@@ -401,9 +406,10 @@ describe("display status against the rules before bb's resolver", () => {
       'never emitted | draft indicator (child, listed workflow) | a child\'s failed turn, which bb never marks unread-error | "working-draft" -> "unread-error"': 72,
       'never emitted | draft indicator (top-level, listed queued-failed) | owner: bb\'s working-draft over an unread result or a failed send | "queued-failed" -> "working-draft"': 111,
       'never emitted | draft indicator (top-level, listed unread-success) | owner: bb\'s working-draft over an unread result or a failed send | "unread-success" -> "working-draft"': 18,
-      "never emitted | idle parent of this child working (child) | D2: another plugin's running status counts as working | false -> true": 24,
+      "never emitted | idle parent of this child working (child) | D2: another plugin's running status counts as working | false -> true": 12,
       "never emitted | idle parent of this child working (child) | D2: runtimeStatus pending no longer counts as working | true -> false": 48,
       "never emitted | idle parent of this child working (child) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 48,
+      "never emitted | idle parent of this child working (child) | a child's failed turn, which bb never marks unread-error: its leftover work no longer keeps its parent working | true -> false": 2180,
       "never emitted | idle parent of this child working (child) | an in-flight status over runtimeStatus error, which bb never emits | true -> false": 64,
       "never emitted | idle parent of this child working (child) | an in-flight status over runtimeStatus idle, which bb never emits | true -> false": 64,
       'never emitted | row (child, listed background-agent) | a child\'s failed turn, which bb never marks unread-error | "Agent [background-agent glyph]" -> "Failed"': 24,

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
-import { inbox, defaultSidebarSettings, thread, listProps, loadInboxApp } from "./test-inbox";
+import { inbox, defaultSidebarSettings, thread, listProps, listedChild, loadInboxApp } from "./test-inbox";
 
 vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
@@ -10,11 +10,11 @@ await loadInboxApp();
 
 describe("four-level sidebar hierarchy", () => {
   it.each([
-    ["none", null, ""],
-    ["waiting-for-input", "needs-you", ", 1 need you"],
-    ["unread-error", "failed", ", 1 failed"],
-    ["runtime", "working", ", 1 working"],
-  ] as const)("retains full active/attention path for %s", (indicator, status, phrase) => {
+    ["none", { indicator: "none" }, null, ""],
+    ["waiting-for-input", { indicator: "waiting-for-input" }, "needs-you", ", 1 need you"],
+    ["a failed turn", { status: "error" }, "failed", ", 1 failed"],
+    ["runtime", { indicator: "runtime" }, "working", ", 1 working"],
+  ] as const)("retains full active/attention path for %s", (_name, deepFields, status, phrase) => {
     const active = status === null;
     const rendered = renderSlot(
       inbox,
@@ -27,7 +27,7 @@ describe("four-level sidebar hierarchy", () => {
             thread({ id: "root", title: "Root", updatedAt: Date.now() }),
             thread({ id: "child", title: "Child", parentThreadId: "root" }),
             thread({ id: "grandchild", title: "Grandchild", parentThreadId: "child" }),
-            thread({ id: "deep", title: "Deep", parentThreadId: "grandchild", indicator }),
+            thread({ id: "deep", title: "Deep", parentThreadId: "grandchild", ...deepFields }),
             thread({ id: "idle", title: "Idle sibling", parentThreadId: "grandchild" }),
           ],
         },
@@ -80,7 +80,7 @@ describe("four-level sidebar hierarchy", () => {
             thread({ id: "root", title: "Root", parentThreadId: "missing", updatedAt: Date.now() }),
             thread({ id: "child", title: "Child", parentThreadId: "root" }),
             thread({ id: "grandchild", title: "Archived", parentThreadId: "child", isArchived: true }),
-            thread({ id: "deep", title: "Hidden deep", parentThreadId: "grandchild", indicator: "unread-error" }),
+            listedChild({ id: "deep", title: "Hidden deep", parentThreadId: "grandchild", status: "error" }),
           ],
         },
         rpc: { listLifecycle: () => ({ rows: [] }) },

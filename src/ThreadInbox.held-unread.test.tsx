@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, within } from "@testing-library/react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { renderSlot } from "./test-slot";
-import { inbox, defaultSidebarSettings, thread, listProps, loadInboxApp } from "./test-inbox";
+import { inbox, defaultSidebarSettings, thread, listProps, listedChild, loadInboxApp } from "./test-inbox";
 import type { ThreadWorking } from "./child-status";
 import { holdsUnreadForWork, isThreadWorkingForDisplay, isWorkingTree, withUnreadHeld } from "./working-tree";
 
@@ -19,6 +19,9 @@ const finishedParent = (overrides: Partial<PluginSidebarThread> = {}) =>
   thread({ id: "parent", title: "Parent", indicator: "unread-success", isUnread: true, ...overrides });
 const runningChild = (overrides: Partial<PluginSidebarThread> = {}) =>
   thread({ id: "child", title: "Child", parentThreadId: "parent", indicator: "runtime", ...overrides });
+/** A child whose turn failed, as bb lists it: bb never marks a child unread. */
+const failedChild = (overrides: Partial<PluginSidebarThread> = {}) =>
+  listedChild({ id: "child", title: "Child", status: "error", ...overrides });
 const agents = (backgroundAgents: number, backgroundCommands = 0) => ({
   workflows: 0,
   backgroundAgents,
@@ -103,8 +106,8 @@ describe("a parent's Unread while its subagents work", () => {
       ],
       "Unread",
     ],
-    ["a descendant failed and nothing else runs", [runningChild({ indicator: "unread-error" })], "Unread"],
-    ["only a failed descendant is working", [runningChild({ indicator: "unread-error", status: "active" })], "Unread"],
+    ["a descendant failed and nothing else runs", [failedChild()], "Unread"],
+    ["only a failed descendant is working", [failedChild({ activity: agents(0, 1) })], "Unread"],
   ] as const)("still shows Unread when %s", async (_name, children, label) => {
     mountInbox([finishedParent(), ...children]);
     expect(status(await parentCard(), label)).not.toBeNull();

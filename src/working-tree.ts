@@ -1,12 +1,7 @@
 import type { PluginSidebarThread, PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import { resolveThreadStatus } from "./bb-sdk";
-import {
-  childSubtree,
-  threadAsksForInput,
-  threadFailed,
-  threadNeedsAttention,
-  type ThreadWorking,
-} from "./child-status";
+import { childSubtree, threadAsksForInput, threadNeedsAttention, type ThreadWorking } from "./child-status";
+import { hasFailed } from "./lifecycle";
 
 /**
  * Whether a thread is working, for display: bb's own rule, from bb's status
@@ -29,7 +24,13 @@ export function isThreadWorkingForDisplay(
 /** What the descendants of a thread are doing, as far as its row is concerned. */
 type DescendantWork = "asks" | "working" | "idle";
 
-/** One walk of the subtree: a descendant asking for input wins, then live work from one that has not failed. */
+/**
+ * One walk of the subtree: a descendant asking for input wins, then live work
+ * from one that has not failed. A failed descendant counts as failed, as on
+ * the parent's badge, even while its background commands or another plugin's
+ * running status go on: bb never marks a child's failure unread, so its work
+ * would otherwise keep the tree on Working, compact, with the failure hidden.
+ */
 function descendantWork(
   childThreads: readonly PluginSidebarThread[],
   childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>,
@@ -37,7 +38,7 @@ function descendantWork(
 ): DescendantWork {
   const descendants = childSubtree(childThreads, childrenByParent);
   if (descendants.some(threadAsksForInput)) return "asks";
-  return descendants.some((child) => !threadFailed(child) && isWorking(child)) ? "working" : "idle";
+  return descendants.some((child) => !hasFailed(child) && isWorking(child)) ? "working" : "idle";
 }
 
 /**
