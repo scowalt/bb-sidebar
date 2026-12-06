@@ -67,6 +67,29 @@ describe("a permanent park", () => {
     expect(await server.listed()).toMatchObject([{ shelf: "parked" }]);
   });
 
+  it.each<[string, Partial<ProjectThread>]>([
+    ["a failed turn", { status: "error" }],
+    ["a failed queued send", { queuedWork: "failed" }],
+  ])("shows its tree in Active while a grandchild has %s, then returns to Parked", async (_, failure) => {
+    const tree = (leaf: Partial<ProjectThread>) => [
+      projectThread({ id: "sms" }),
+      projectThread({ id: "kid", parentThreadId: "sms" }),
+      projectThread({ id: "grandkid", parentThreadId: "kid", ...leaf }),
+    ];
+    const server = await loadWith(tree({}));
+    await server.cli(["park", "--permanent"]);
+    const shelves = async () =>
+      Object.fromEntries((await server.listed()).map((thread) => [thread.threadId, thread.shelf]));
+
+    server.set(tree(failure));
+    expect(await shelves()).toEqual({ sms: "active", kid: "active", grandkid: "active" });
+    expect(await server.cli(["list", "--all"])).toMatch(/^sms\tactive \(parked permanently\)\t/m);
+
+    // Work and unread replies in the tree still leave it parked.
+    server.set(tree({ status: "active", latestAttentionAt: 5_000_000_000_000 }));
+    expect(await shelves()).toEqual({ sms: "parked", kid: "parked", grandkid: "parked" });
+  });
+
   it("ends with Resume, even while a failure shows it in Active", async () => {
     const server = await loadWith([projectThread({ id: "sms", status: "error" })]);
     await server.cli(["park", "--permanent"]);

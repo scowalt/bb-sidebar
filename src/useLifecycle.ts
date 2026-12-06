@@ -16,6 +16,7 @@ import {
   canSnooze,
   type ParkBlocker,
   formatSnoozeWakeTime,
+  hasFailed,
   type ParkMode,
   parkModeOf,
   resolveRowShelf,
@@ -169,6 +170,9 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
     ),
   );
   const askers = useMemo(() => new Map<string, readonly string[]>(JSON.parse(askersKey)), [askersKey]);
+  // Threads that failed, or have a descendant that did.
+  const failingKey = [...askingThreadsByThread(threads, hasFailed).keys()].sort().join("\n");
+  const failingIds = useMemo(() => new Set(failingKey === "" ? [] : failingKey.split("\n")), [failingKey]);
 
   const inFlightThreadIds = useRef(new Set<string>());
   // Read at error time, so the API below keeps its identity across thread updates.
@@ -200,12 +204,14 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
     const waitsOnlyOnScheduled = (thread: PluginSidebarThread) =>
       waitsOnlyOnScheduledSends(thread.queuedWork, scheduledSendAt(thread), now);
     // A descendant's question counts as the parent's own: it brings the tree
-    // back from any shelf, ends a snooze, and blocks parking it again.
+    // back from any shelf, ends a snooze, and blocks parking it again. A
+    // descendant's failure brings back a permanent park the same way.
     const signalsFor = (thread: PluginSidebarThread) => {
       const signals = sidebarThreadSignals(thread);
       return {
         ...signals,
         hasPendingInteraction: signals.hasPendingInteraction || askingParentIds.has(thread.id),
+        hasFailed: failingIds.has(thread.id),
         askingThreadIds: askers.get(thread.id) ?? [],
       };
     };
@@ -381,5 +387,5 @@ export function useLifecycle(threads: readonly PluginSidebarThread[], lifecycleR
       unsnooze: (threadId) => mutate({ method: "unsnooze", threadId }),
       snooze: (threadId, snoozedUntil) => mutate({ method: "snooze", threadId, snoozedUntil }),
     };
-  }, [askingParentIds, askers, now, rows, rpc, recovery]);
+  }, [askingParentIds, askers, failingIds, now, rows, rpc, recovery]);
 }
