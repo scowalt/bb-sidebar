@@ -148,7 +148,8 @@ test("a parent whose child failed stays off Working while the child's command ru
     await cli(["thread", "wait", childId, "--status", "error", "--timeout", "25s"]);
     await expect.poll(async () => (await tasks()).length).toBe(1);
     const parentLink = page.getByRole("link", { name: parent.title, exact: true });
-    await expect(parentLink).toBeVisible();
+    // Both builds show the failure on the parent's badge, wherever its card is.
+    await expect(page.getByRole("button", { name: /^1 child thread, 1 failed/ })).toBeVisible();
     const sidebar = page.locator("[data-bb-sidebar-root]");
     await sidebar.screenshot({ path: testInfo.outputPath("failed-child-leftover-command.png") });
 
@@ -162,14 +163,19 @@ test("a parent whose child failed stays off Working while the child's command ru
       .filter({ hasText: "Subagent with a leftover command" });
     await expect(childRow.getByText("Failed", { exact: true })).toBeVisible();
   } finally {
-    if (childId) {
-      // Stopping the thread leaves the command running; stop it first.
-      for (const task of await tasks()) await cli(["thread", "background-tasks", "stop", task.itemId, childId]);
-      await expect.poll(async () => (await tasks()).length).toBe(0);
-      await cli(["thread", "stop", childId]);
-      await cli(["thread", "delete", childId, "--yes"]);
+    try {
+      if (childId) {
+        // Stopping the thread leaves the command running; stop it first.
+        for (const task of await tasks()) await cli(["thread", "background-tasks", "stop", task.itemId, childId]);
+        await expect.poll(async () => (await tasks()).length).toBe(0);
+      }
+    } finally {
+      if (childId) {
+        await cli(["thread", "stop", childId]);
+        await cli(["thread", "delete", childId, "--yes"]);
+      }
+      await cli(["thread", "delete", parent.id, "--yes"]);
+      await rpc(request, "updateSidebarSettings", fixture.defaultSettings);
     }
-    await cli(["thread", "delete", parent.id, "--yes"]);
-    await rpc(request, "updateSidebarSettings", fixture.defaultSettings);
   }
 });

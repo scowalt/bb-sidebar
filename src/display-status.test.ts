@@ -25,6 +25,7 @@ import { isThreadWorkingForDisplay, isWorkingTree } from "./working-tree";
  */
 
 const CHILD_FAILURE = "a child's failed turn, which bb never marks unread-error";
+const IDLE_PARENT = "idle parent of this child working";
 
 // The sidebar's rules before bb's resolver, frozen as the baseline.
 const OLD = {
@@ -205,10 +206,16 @@ const idleParent = {
 } as PluginSidebarThread;
 
 /** Why a difference is allowed, or "unexpected". */
-function reason(thread: PluginSidebarThread, rowStatus: string, before: unknown, after: unknown): string {
+function reason(
+  thread: PluginSidebarThread,
+  check: string,
+  rowStatus: string,
+  before: unknown,
+  after: unknown,
+): string {
   const counts = Object.values(thread.activity).some((count) => count > 0);
   if (after === "failed" && isFailedChild(thread)) return CHILD_FAILURE;
-  if (before === true && after === false && isFailedChild(thread))
+  if (check === IDLE_PARENT && before === true && after === false && isFailedChild(thread))
     return `${CHILD_FAILURE}: its leftover work no longer keeps its parent working`;
   if (rowStatus === "running" && (before === false || before === null) && (after === true || after === "working"))
     return "D2: another plugin's running status counts as working";
@@ -245,7 +252,7 @@ function differences() {
         isThreadWorkingForDisplay(candidate, rows.get(candidate.id) ?? null);
       const compare = (check: string, before: unknown, after: unknown) => {
         if (JSON.stringify(before) !== JSON.stringify(after))
-          add(pair, `${check} (${level})`, reason(thread, rowName, before, after), before, after);
+          add(pair, `${check} (${level})`, reason(thread, check, rowName, before, after), before, after);
       };
       compare(
         "display working",
@@ -254,7 +261,7 @@ function differences() {
       );
       if (thread.parentThreadId !== null) {
         compare(
-          "idle parent of this child working",
+          IDLE_PARENT,
           OLD.isWorkingTree(idleParent, [thread], new Map()),
           isWorkingTree(idleParent, [thread], new Map(), working),
         );

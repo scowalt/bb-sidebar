@@ -162,6 +162,9 @@ export async function startScratchServer() {
         // fails with that command still running in the background. Codex runs
         // it in its own session, out of reach of teardown and of bb's stop, so
         // it ends itself once the scratch repository is gone, or after 60 s.
+        // Checked with Codex 0.174.0: its `exec_command` tool, `cmd` and
+        // `yield_time_ms` arguments, and a second request carrying
+        // `function_call_output`.
         let body = "";
         request.on("data", (chunk) => {
           body += chunk;
