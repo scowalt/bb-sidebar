@@ -29,6 +29,7 @@ async function setup() {
   const signals = (): ThreadActivitySignals => ({
     hasPendingInteraction: thread.hasPendingInteraction,
     hasQueuedWork: thread.queuedWork !== "none",
+    hasFailed: thread.status === "error" || thread.queuedWork === "failed",
     isWorking: thread.status !== "idle" && thread.status !== "error",
     isUnread: true,
     latestAttentionAt: thread.latestAttentionAt,

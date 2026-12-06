@@ -55,10 +55,15 @@ export function ThreadCommands({ threads }: { threads: readonly PluginSidebarThr
       const row = shown.find((candidate) => candidate.id === rowId) ?? thread;
       const title = threadDisplayTitle(thread);
       const rowTitle = threadDisplayTitle(row);
+      // A failure or a question shows a permanent park in Active without ending
+      // it, and the card's menu then offers Resume instead of Park.
+      const isOn = (candidate: PluginSidebarThread, shelf: ThreadShelf) =>
+        lifecycle.shelfFor(candidate) === shelf ||
+        (shelf === "parked" && lifecycle.parkModeFor(candidate) === "permanent");
 
       if (request.kind === "unsnooze" || request.kind === "unsettle" || request.kind === "resume") {
         const { shelf, verb } = BRING_BACK[request.kind];
-        if (lifecycle.shelfFor(row) !== shelf) toast.message(`This thread is not ${shelf}`);
+        if (!isOn(row, shelf)) toast.message(`This thread is not ${shelf}`);
         else if (row !== thread) {
           toast.error(`Could not ${verb.toLowerCase()} thread`, {
             description: `${title} is ${shelf} with ${rowTitle}, the thread it is nested under. ${verb} ${rowTitle} to ${verb.toLowerCase()} the whole tree.`,
@@ -76,11 +81,11 @@ export function ThreadCommands({ threads }: { threads: readonly PluginSidebarThr
         return;
       }
       // A shelved row's menu does not offer the shelf it is already on.
-      const current = lifecycle.shelfFor(thread);
-      if (current === shelf) {
+      if (isOn(thread, shelf)) {
         toast.message(`This thread is already ${shelf}`);
         return;
       }
+      const current = lifecycle.shelfFor(thread);
       // A newer choice, perhaps from another client, wins over the open picker.
       if (pickedOn !== undefined && current !== pickedOn) {
         toast.error(failure, { description: `${title} is now ${current}` });

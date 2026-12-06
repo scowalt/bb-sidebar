@@ -181,12 +181,13 @@ export function createServerHandlers(
     // Park and Snooze keep a native pin and its sort position: the shelf row
     // outranks the pin while it lasts, and the thread returns to Pinned in its
     // old slot on wake, resume or Undo. Settle still unpins.
-    async park({ threadId, expectedRevision }) {
+    async park({ threadId, mode = "until-activity", expectedRevision }) {
       guards.check(threadId, expectedRevision);
       const previousActive = activeSnapshot(threadId);
       write({
         threadId,
         parkedAt: Date.now(),
+        parkMode: mode,
         settledAt: null,
         settledOverride: null,
         snoozedUntil: null,

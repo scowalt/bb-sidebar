@@ -1,14 +1,22 @@
 import { createShelfGuards } from "./server-shelf-guards";
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { ServerContext } from "./server-context";
-import type { SettledOverride } from "./auto-settle";
 import { LIFECYCLE_TAG } from "./rpc-tags";
-import { canPark, resolveRowShelf, rowParkSignals } from "./lifecycle";
+import { canPark, parkModeOf, resolveRowShelf, rowParkSignals } from "./lifecycle";
 import { threadTreeIds } from "./thread-tree";
 import { shelfRowIds } from "./inbox";
 import { runThreadTasks } from "./thread-tasks";
 import { createPendingSnoozes } from "./server-pending-snooze";
 import { createDescribeThreads } from "./server-thread-facts";
+import {
+  lifecycleRow,
+  type LifecycleDbRow,
+  SELECT_LIFECYCLE,
+  type StoredLifecycleRow,
+  writeLifecycleRow,
+} from "./server-lifecycle-rows";
+
+export type { StoredLifecycleRow } from "./server-lifecycle-rows";
 
 /** One-time data repairs that need bb's thread tree, which SQL cannot see. */
 export const LIFECYCLE_BACKFILLS_MIGRATION = `CREATE TABLE IF NOT EXISTS lifecycle_backfills (
@@ -22,96 +30,18 @@ const SETTLED_CHILD_ROWS_BACKFILL = "settled-child-rows-v2";
 // unread threads once so bb's unread badge does not stay stuck on them.
 const SETTLED_READ_BACKFILL = "settled-mark-read-v1";
 
-export interface StoredLifecycleRow {
-  threadId: string;
-  parkedAt?: number | null;
-  settledAt: number | null;
-  settledOverride: SettledOverride | null;
-  snoozedUntil: number | null;
-  snoozedAt: number | null;
-  continueMessageId?: string;
-  returnToken?: string;
-  snoozePending?: boolean;
-  snoozedQuestionThreadIds?: string[];
-}
-interface LifecycleDbRow {
-  thread_id: string;
-  parked_at: number | null;
-  settled_at: number | null;
-  settled_override: SettledOverride | null;
-  snoozed_until: number | null;
-  snoozed_at: number | null;
-  continue_message_id: string | null;
-  return_token: string | null;
-  snooze_pending: number;
-  snoozed_question_thread_ids: string | null;
-}
-
-/** RPC results cannot carry undefined, so a row without questions omits the key. */
-function snoozedQuestions(stored: string | null): Pick<StoredLifecycleRow, "snoozedQuestionThreadIds"> {
-  return stored === null ? {} : { snoozedQuestionThreadIds: JSON.parse(stored) as string[] };
-}
-
-const selectLifecycle = `SELECT thread_id, settled_at, settled_override,
-                         snoozed_until, snoozed_at, snooze_pending, parked_at, continue_message_id, return_token,
-                         snoozed_question_thread_ids
-                    FROM thread_lifecycle`;
-
-function lifecycleRow(row: LifecycleDbRow): StoredLifecycleRow {
-  return {
-    threadId: row.thread_id,
-    parkedAt: row.parked_at,
-    settledAt: row.settled_at,
-    settledOverride: row.settled_override,
-    snoozedUntil: row.snoozed_until,
-    snoozedAt: row.snoozed_at,
-    snoozePending: row.snooze_pending === 1,
-    ...(row.return_token !== null && { returnToken: row.return_token }),
-    ...(row.continue_message_id !== null && { continueMessageId: row.continue_message_id }),
-    ...snoozedQuestions(row.snoozed_question_thread_ids),
-  };
-}
-
 export function createServerLifecycle(ctx: ServerContext) {
   const guards = createShelfGuards();
   const readAll = (): StoredLifecycleRow[] =>
-    (ctx.db.prepare(selectLifecycle).all() as LifecycleDbRow[]).map(lifecycleRow);
+    (ctx.db.prepare(SELECT_LIFECYCLE).all() as LifecycleDbRow[]).map(lifecycleRow);
 
   const readOne = (threadId: string): StoredLifecycleRow | null => {
-    const row = ctx.db.prepare(`${selectLifecycle} WHERE thread_id = ?`).get(threadId) as LifecycleDbRow | undefined;
+    const row = ctx.db.prepare(`${SELECT_LIFECYCLE} WHERE thread_id = ?`).get(threadId) as LifecycleDbRow | undefined;
     return row ? lifecycleRow(row) : null;
   };
 
   const write = (row: StoredLifecycleRow, publish = true): void => {
-    ctx.db
-      .prepare(
-        `INSERT INTO thread_lifecycle
-         (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, snooze_pending, parked_at,
-          continue_message_id, return_token, snoozed_question_thread_ids)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(thread_id) DO UPDATE SET
-         settled_at = excluded.settled_at,
-         settled_override = excluded.settled_override,
-         snoozed_until = excluded.snoozed_until,
-         snoozed_at = excluded.snoozed_at,
-         snooze_pending = excluded.snooze_pending,
-         parked_at = excluded.parked_at,
-         continue_message_id = excluded.continue_message_id,
-         return_token = excluded.return_token,
-         snoozed_question_thread_ids = excluded.snoozed_question_thread_ids`,
-      )
-      .run(
-        row.threadId,
-        row.settledAt,
-        row.settledOverride,
-        row.snoozedUntil,
-        row.snoozedAt,
-        row.snoozePending ? 1 : 0,
-        row.parkedAt ?? null,
-        row.continueMessageId ?? null,
-        row.returnToken ?? null,
-        row.snoozedQuestionThreadIds?.length ? JSON.stringify(row.snoozedQuestionThreadIds) : null,
-      );
+    writeLifecycleRow(ctx.db, row);
     guards.changed(row.threadId);
     if (publish) {
       ctx.bb.rpc.experimental_invalidate([LIFECYCLE_TAG]);
@@ -150,6 +80,8 @@ export function createServerLifecycle(ctx: ServerContext) {
 
   const clearSettlingState = (threadId: string): boolean => {
     const row = readOne(threadId);
+    // A permanent park outlasts the thread's own turns.
+    if (parkModeOf(row) === "permanent") return false;
     if (row === null || (row.settledAt === null && row.settledOverride === null && row.parkedAt == null)) {
       return false;
     }
@@ -229,6 +161,8 @@ export function createServerLifecycle(ctx: ServerContext) {
         // Reversing an automatic rule is not new child activity. Keep the
         // user's manual shelf choice, including older parent-only settles.
         if (automaticOnly && (row.settledOverride != null || row.parkedAt != null || row.snoozedUntil != null)) break;
+        // Child work does not end a permanent park; the ancestors above it still wake.
+        if (parkModeOf(row) === "permanent") continue;
         clear(id, false);
         onWake?.(row);
         ids.push(id);

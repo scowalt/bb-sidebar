@@ -274,6 +274,17 @@ describe("scheduled Continue RPC", () => {
     expect(await call("getThreadLimits", { keys: ["thr_1"] })).toEqual({ thr_1: null });
   });
 
+  it("keeps a permanent park instead of snoozing the thread until its Continue", async () => {
+    const { call, harness } = await setup();
+    await call("park", { threadId: "thr_1", mode: "permanent" });
+    const state = (await call("scheduleLimitContinue", { threadId: "thr_1" })) as ThreadLimitState;
+    expect(state.scheduled).toMatchObject({ id: "continue_1", sendAt: resetsAt + 30_000 });
+    expect(harness.inspection.sdk.callsTo("threads.send")).toHaveLength(1);
+    expect(await call("listLifecycle", {})).toMatchObject({
+      rows: [{ threadId: "thr_1", parkMode: "permanent", snoozedUntil: null }],
+    });
+  });
+
   it("queues exactly one Continue after reset across simultaneous clicks and can cancel it", async () => {
     const { call, harness } = await setup();
     const [first, second] = (await Promise.all([
