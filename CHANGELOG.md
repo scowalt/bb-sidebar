@@ -6,6 +6,10 @@
 
 - **Park permanently** in a thread's context menu keeps it in Parked through new messages, unread replies, and running turns, and you can park a thread this way while it works. It shows in Active only while its last turn failed, a queued message failed to send, or it waits on your answer or approval, or while one of its child threads at any depth does, and goes back to Parked once that clears. Work and unread replies in its children leave it parked. **Resume** ends it. Agents can run `bb sidebar park --permanent`, and `bb sidebar list` marks these threads `parked permanently` (`parkMode` in `--json`). Existing parks keep returning with new activity.
 
+### Fixed
+
+- A parent's child badge turns red with the failure mark when a child thread's turn fails. bb never marks a child thread's failure unread, so the badge used to stay grey and show only the child's icon. The failed child also stays in view under a collapsed parent when **Show children that need attention** is on (the default), as other children with a status do.
+
 ## [0.3.22] - 2026-12-05
 
 ### Added

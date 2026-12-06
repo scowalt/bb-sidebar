@@ -1,4 +1,5 @@
 import type { PluginSidebarThread, PluginSidebarThreadIndicator } from "@get-bb/plugin-sdk/app";
+import { hasFailed } from "./lifecycle";
 
 /**
  * What a parent card says about its subtree when the list is collapsed.
@@ -72,7 +73,13 @@ export function threadNewsKind(thread: PluginSidebarThread): Exclude<ChildStatus
   return null;
 }
 
+/**
+ * bb keeps unread state for top-level threads only, so a child's failed turn
+ * never reads "unread-error": its status says it failed, as for a permanent
+ * park.
+ */
 export function childStatusKind(thread: PluginSidebarThread, isWorking: ThreadWorking): ChildStatusKind | null {
+  if (hasFailed(thread)) return "failed";
   return threadNewsKind(thread) ?? (isWorking(thread) ? "working" : null);
 }
 

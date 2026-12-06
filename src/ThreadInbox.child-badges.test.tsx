@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
+import { resolveThreadStatus } from "./bb-sdk";
 import { cacheSidebarSettings } from "./sidebar-settings";
 import { inbox, defaultSidebarSettings, thread, defaultProviders, listProps, render, loadInboxApp } from "./test-inbox";
 
@@ -102,6 +103,24 @@ describe("ThreadInbox", () => {
     const badge = screen.getByRole("button", {
       name: "3 child threads, 1 failed, 1 done, 1 working",
     });
+    expect(badge.getAttribute("data-child-status")).toBe("failed");
+    expect(badge.className).toContain("bg-[color:var(--bb-sidebar-badge-failed-bg)]");
+    expect(badge.querySelector('[data-icon="CircleX"]')).not.toBeNull();
+  });
+
+  it("marks the badge failed when a child's turn failed", () => {
+    const failedChild = thread({ id: "failed", title: "Failed child", parentThreadId: "parent", status: "error" });
+    // What bb sends for it: bb keeps unread state for top-level threads only.
+    const { indicator } = resolveThreadStatus({
+      thread: failedChild,
+      hiddenThreads: [],
+      hasUnsubmittedDraft: false,
+      rowStatus: null,
+    });
+    expect(indicator).toBe("none");
+    render([thread({ id: "parent", title: "Parent" }), { ...failedChild, indicator }]);
+
+    const badge = screen.getByRole("button", { name: "1 child thread, 1 failed" });
     expect(badge.getAttribute("data-child-status")).toBe("failed");
     expect(badge.className).toContain("bg-[color:var(--bb-sidebar-badge-failed-bg)]");
     expect(badge.querySelector('[data-icon="CircleX"]')).not.toBeNull();
