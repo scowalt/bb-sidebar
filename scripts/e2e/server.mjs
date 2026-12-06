@@ -158,12 +158,41 @@ export async function startScratchServer() {
       if (request.method === "POST" && request.url === "/v1/responses") {
         // A thread whose messages name FAIL_FIXTURE_TURN gets a request error, so
         // its turns fail, until a later message names RECOVER_FIXTURE_TURN.
+        // LEAVE_COMMAND_FIXTURE_TURN starts a long command first, so the turn
+        // fails with that command still running in the background. Codex runs
+        // it in its own session, out of reach of teardown and of bb's stop, so
+        // it ends itself once the scratch repository is gone, or after 60 s.
         let body = "";
         request.on("data", (chunk) => {
           body += chunk;
         });
         request.on("end", () => {
-          if (body.includes("FAIL_FIXTURE_TURN") && !body.includes("RECOVER_FIXTURE_TURN")) {
+          if (body.includes("LEAVE_COMMAND_FIXTURE_TURN") && !body.includes("function_call_output")) {
+            const item = {
+              type: "function_call",
+              id: "fc_fixture",
+              call_id: "call_fixture",
+              name: "exec_command",
+              arguments: JSON.stringify({
+                cmd: "for i in $(seq 60); do [ -e .git ] || exit 0; sleep 1; done",
+                yield_time_ms: 500,
+              }),
+            };
+            const usage = { input_tokens: 1, output_tokens: 1, total_tokens: 2 };
+            response.writeHead(200, { "content-type": "text/event-stream" });
+            for (const event of [
+              { type: "response.created", response: { id: "resp_fixture" } },
+              { type: "response.output_item.done", output_index: 0, item },
+              { type: "response.completed", response: { id: "resp_fixture", output: [item], usage } },
+            ])
+              response.write(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+            response.end();
+            return;
+          }
+          if (
+            (body.includes("FAIL_FIXTURE_TURN") || body.includes("LEAVE_COMMAND_FIXTURE_TURN")) &&
+            !body.includes("RECOVER_FIXTURE_TURN")
+          ) {
             response.writeHead(400, { "content-type": "application/json" });
             response.end(JSON.stringify({ error: { message: "Fixture turn failed", type: "invalid_request_error" } }));
             return;
