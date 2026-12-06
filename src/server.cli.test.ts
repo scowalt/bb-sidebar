@@ -179,6 +179,7 @@ describe("bb sidebar CLI", () => {
             threadId: "thr_d",
             title: null,
             shelf: "snoozed",
+            parkMode: null,
             pinned: false,
             parentThreadId: null,
             snoozedUntil: expect.any(Number),

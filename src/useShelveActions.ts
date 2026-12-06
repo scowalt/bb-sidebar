@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useBbNavigate, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { LifecycleApi, SettleAnimation } from "./useLifecycle";
+import type { ParkMode } from "./lifecycle";
 
 /** The row actions that file a thread away. Leaving the open thread for a shelf lands on New thread. */
 export function useShelveActions({
@@ -30,7 +31,8 @@ export function useShelveActions({
   );
 
   const parkThread = useCallback(
-    (thread: PluginSidebarThread) => void parkActiveThread(thread, () => lifecycle.park(thread.id)),
+    (thread: PluginSidebarThread, mode?: ParkMode) =>
+      void parkActiveThread(thread, () => lifecycle.park(thread.id, mode)),
     [parkActiveThread, lifecycle],
   );
   const settleThread = useCallback(
