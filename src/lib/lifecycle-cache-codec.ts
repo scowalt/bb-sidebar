@@ -19,6 +19,7 @@ export function decodeLifecycleRows(input: unknown): ReadonlyMap<string, ThreadL
     if (
       typeof row.threadId !== "string" ||
       (row.parkedAt !== undefined && !isNullableNumber(row.parkedAt)) ||
+      (row.parkMode != null && row.parkMode !== "until-activity" && row.parkMode !== "permanent") ||
       !isNullableNumber(row.settledAt) ||
       !isNullableNumber(row.snoozedUntil) ||
       !isNullableNumber(row.snoozedAt) ||
@@ -35,6 +36,7 @@ export function decodeLifecycleRows(input: unknown): ReadonlyMap<string, ThreadL
     rows.set(row.threadId, {
       threadId: row.threadId,
       parkedAt: row.parkedAt ?? null,
+      ...(row.parkMode ? { parkMode: row.parkMode } : {}),
       settledAt: row.settledAt,
       settledOverride: row.settledOverride ?? null,
       snoozedUntil: row.snoozedUntil,

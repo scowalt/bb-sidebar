@@ -1,6 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useBbNavigate, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { LifecycleApi } from "./useLifecycle";
+import type { ParkMode } from "./lifecycle";
 import { useSnoozeCommands } from "./useSnoozeCommands";
 
 /**
@@ -37,7 +38,8 @@ export function useShelveActions({
   );
 
   const parkThread = useCallback(
-    (thread: PluginSidebarThread) => void parkActiveThread(thread, () => lifecycle.park(thread.id)),
+    (thread: PluginSidebarThread, mode?: ParkMode) =>
+      void parkActiveThread(thread, () => lifecycle.park(thread.id, mode)),
     [parkActiveThread, lifecycle],
   );
   const settleThread = useCallback(

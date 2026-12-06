@@ -61,6 +61,7 @@ export const SlimRow = memo(function SlimRow({
   const projectName = projectNameById.get(thread.projectId) ?? null;
   const projectIconUrl = iconUrl(thread.projectId, projectIconRevision);
   const onPark = () => parkThread(thread);
+  const onParkPermanently = () => parkThread(thread, "permanent");
   const onSettle = () => settleThread(thread);
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onRestore = () =>
@@ -80,6 +81,7 @@ export const SlimRow = memo(function SlimRow({
     <RowContextMenu
       thread={thread}
       onPark={canFile && shelf !== "parked" ? onPark : undefined}
+      onParkPermanently={lifecycle.parkModeFor(thread) === "permanent" ? undefined : onParkPermanently}
       onResume={shelf === "parked" ? onRestore : undefined}
       onSettle={canFile && shelf !== "settled" ? onSettle : undefined}
       canSnooze={canShelve && shelf !== "snoozed"}
@@ -129,7 +131,9 @@ export const SlimRow = memo(function SlimRow({
               ) : (
                 <span className="pointer-events-none relative flex min-w-5 shrink-0 items-center justify-end tabular-nums text-2xs text-muted-foreground/60 [@media(hover:none)]:gap-2">
                   <span className="flex items-center transition-opacity duration-150 ease-out [@media(hover:hover)]:group-hover/slim:opacity-0 motion-reduce:transition-none">
-                    {shelf === "parked" && parkedAt != null ? (
+                    {shelf === "parked" && lifecycle.parkModeFor(thread) === "permanent" ? (
+                      "Permanent"
+                    ) : shelf === "parked" && parkedAt != null ? (
                       `Waiting ${Math.max(0, Math.floor((now - parkedAt) / 86_400_000))}d`
                     ) : shelf === "snoozed" && wakeAt !== null ? (
                       snoozeWakeLabel(wakeAt, now)

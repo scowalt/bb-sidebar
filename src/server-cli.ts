@@ -5,14 +5,15 @@ import type { createServerLifecycle } from "./server-lifecycle";
 import {
   configuredSnoozePresetError,
   formatSnoozeWakeTime,
-  MAX_SNOOZE_MS,
   parseConfiguredSnoozePresets,
   resolveConfiguredSnoozePreset,
   placementSignals,
   resolveRowShelf,
+  parkModeOf,
 } from "./lifecycle";
 import { placeOnRowShelves, threadStoredTitle } from "./inbox";
 import { askingThreadsByThread } from "./child-status";
+import { MAX_SNOOZE_MS } from "./snooze-time";
 
 type CliHandlers = Pick<
   ServerHandlers,
@@ -134,7 +135,10 @@ export function createServerCli(
             default: 0,
             description: "Skip this many matching threads; the output names the next page's offset",
           },
-          json: { type: "boolean", description: "Emit JSON: { threads, total, offset, nextOffset }" },
+          json: {
+            type: "boolean",
+            description: "Emit JSON: { threads, total, offset, nextOffset }; each thread has shelf and parkMode",
+          },
         },
         async run({ options }, ctx) {
           const matching = (await loadShelves()).placed
@@ -155,6 +159,7 @@ export function createServerCli(
               threadId: thread.id,
               title: thread.title,
               shelf,
+              parkMode: parkModeOf(readOne(rowThread.id)),
               pinned: thread.pinnedAt !== null,
               parentThreadId: thread.parentThreadId,
               snoozedUntil: shelf === "snoozed" ? (readOne(rowThread.id)?.snoozedUntil ?? null) : null,
@@ -166,8 +171,14 @@ export function createServerCli(
             const until =
               shelf === "snoozed" && row?.snoozedUntil ? ` until ${formatSnoozeWakeTime(row.snoozedUntil)}` : "";
             const pinned = thread.pinnedAt !== null ? " pinned" : "";
+            const permanent =
+              parkModeOf(readOne(rowThread.id)) !== "permanent"
+                ? ""
+                : shelf === "parked"
+                  ? " permanently"
+                  : " (parked permanently)";
             const parent = thread.parentThreadId ? ` (child of ${thread.parentThreadId})` : "";
-            return `${thread.id}\t${shelf}${pinned}${until}\t${threadStoredTitle(thread)}${parent}`;
+            return `${thread.id}\t${shelf}${permanent}${pinned}${until}\t${threadStoredTitle(thread)}${parent}`;
           });
           if (total === 0) return { exitCode: 0, stdout: "No threads\n" };
           if (threads.length === 0) return { exitCode: 0, stdout: `No threads at offset ${offset}; ${total} match\n` };
@@ -215,13 +226,24 @@ export function createServerCli(
         },
       }),
       park: cliCommand({
-        summary: "Park a thread until it gets new activity",
-        options: threadOption,
+        summary: "Park a thread until it gets new activity, or --permanent",
+        options: {
+          ...threadOption,
+          permanent: {
+            type: "boolean",
+            description:
+              "Keep it parked through new messages and running turns; it shows in Active only while it failed or waits on you",
+          },
+        },
         run: ({ options }, ctx) => {
           const threadId = targetThread(options.thread, ctx);
           return act(async () => {
-            await handlers.park({ threadId });
-            return `parked ${threadId}`;
+            if (!options.permanent) {
+              await handlers.park({ threadId });
+              return `parked ${threadId}`;
+            }
+            await handlers.park({ threadId, mode: "permanent" });
+            return `parked ${threadId} permanently`;
           });
         },
       }),
@@ -231,6 +253,11 @@ export function createServerCli(
         run: ({ options }, ctx) => {
           const threadId = targetThread(options.thread, ctx);
           return act(async () => {
+            // A permanent park still holds while a failure or a question shows it in Active.
+            if (parkModeOf(readOne(threadId)) === "permanent") {
+              await handlers.resume({ threadId });
+              return `resumed ${threadId}`;
+            }
             const placed = (await loadShelves()).byId.get(threadId);
             if (placed?.shelf === "active") return `${threadId} is already active`;
             // A child has no shelf of its own while its parent's row carries

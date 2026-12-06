@@ -20,7 +20,7 @@ import {
 } from "./lifecycle";
 import { beginTitleGeneration, finishTitleGeneration, useTitleGenerating } from "./title-generation-state";
 
-type RowContextMenuProps = {
+export type RowContextMenuProps = {
   thread: PluginSidebarThread;
   children: ReactNode;
   canSnooze?: boolean;
@@ -28,6 +28,7 @@ type RowContextMenuProps = {
   snoozePresets?: readonly ConfiguredSnoozePreset[];
   onSnooze?: (snoozedUntil: number) => void;
   onPark?: () => void;
+  onParkPermanently?: () => void;
   onResume?: () => void;
   onSettle?: () => void;
   onUnsettle?: () => void;
@@ -57,6 +58,7 @@ function RowMenuContents({
   snoozePresets = [],
   onSnooze,
   onPark,
+  onParkPermanently,
   onResume,
   onSettle,
   onUnsettle,
@@ -121,6 +123,7 @@ function RowMenuContents({
     thread.isPinned ||
     thread.parentThreadId == null ||
     onPark ||
+    onParkPermanently ||
     onResume ||
     onSettle ||
     onUnsettle ||
@@ -203,6 +206,11 @@ function RowMenuContents({
               {onPark ? (
                 <Item icon="Car" onSelect={onPark}>
                   Park thread
+                </Item>
+              ) : null}
+              {onParkPermanently ? (
+                <Item icon="Car" onSelect={onParkPermanently}>
+                  Park permanently
                 </Item>
               ) : null}
               {onResume ? (

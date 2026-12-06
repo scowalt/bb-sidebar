@@ -208,11 +208,12 @@ export function createServerHandlers(
         return { ok: true };
       });
     },
-    async park({ threadId }) {
+    async park({ threadId, mode = "until-activity" }) {
       await ctx.bb.sdk.threads.unpin({ threadId });
       write({
         threadId,
         parkedAt: Date.now(),
+        parkMode: mode,
         settledAt: null,
         settledOverride: null,
         snoozedUntil: null,

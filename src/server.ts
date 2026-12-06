@@ -126,6 +126,11 @@ const migrations = [
   SETTLE_QUIET_THREADS_INSTALL_DEFAULT_MIGRATION,
   AUTO_ARCHIVE_MIGRATION,
   AUTO_ARCHIVE_RULE_MIGRATION,
+  `ALTER TABLE thread_lifecycle
+     ADD COLUMN park_mode TEXT
+     CHECK (park_mode IN ('until-activity', 'permanent') OR park_mode IS NULL)`,
+  // Parks from before this column wait on activity, the only kind there was.
+  `UPDATE thread_lifecycle SET park_mode = 'until-activity' WHERE parked_at IS NOT NULL`,
 ];
 
 export default async function plugin(bb: BbPluginApi) {

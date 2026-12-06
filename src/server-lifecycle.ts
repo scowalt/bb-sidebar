@@ -2,7 +2,7 @@ import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import type { ServerContext } from "./server-context";
 import type { SettledOverride } from "./auto-settle";
 import { LIFECYCLE_TAG } from "./rpc-tags";
-import { canPark, resolveRowShelf, rowParkSignals } from "./lifecycle";
+import { canPark, parkModeOf, type ParkMode, resolveRowShelf, rowParkSignals } from "./lifecycle";
 import { threadTreeIds } from "./thread-tree";
 import { shelfRowIds } from "./inbox";
 
@@ -18,6 +18,7 @@ const SETTLED_CHILD_ROWS_BACKFILL = "settled-child-rows-v2";
 export interface StoredLifecycleRow {
   threadId: string;
   parkedAt?: number | null;
+  parkMode?: ParkMode | null;
   settledAt: number | null;
   settledOverride: SettledOverride | null;
   snoozedUntil: number | null;
@@ -28,6 +29,7 @@ export interface StoredLifecycleRow {
 interface LifecycleDbRow {
   thread_id: string;
   parked_at: number | null;
+  park_mode: ParkMode | null;
   settled_at: number | null;
   settled_override: SettledOverride | null;
   snoozed_until: number | null;
@@ -41,50 +43,30 @@ function snoozedQuestions(stored: string | null): Pick<StoredLifecycleRow, "snoo
   return stored === null ? {} : { snoozedQuestionThreadIds: JSON.parse(stored) as string[] };
 }
 
+const SELECT_LIFECYCLE = `SELECT thread_id, settled_at, settled_override, snoozed_until, snoozed_at,
+                                 snooze_pending, parked_at, park_mode, snoozed_question_thread_ids
+                            FROM thread_lifecycle`;
+
+function fromDb(row: LifecycleDbRow): StoredLifecycleRow {
+  return {
+    threadId: row.thread_id,
+    parkedAt: row.parked_at,
+    ...(row.park_mode === null ? {} : { parkMode: row.park_mode }),
+    settledAt: row.settled_at,
+    settledOverride: row.settled_override,
+    snoozedUntil: row.snoozed_until,
+    snoozedAt: row.snoozed_at,
+    snoozePending: row.snooze_pending === 1,
+    ...snoozedQuestions(row.snoozed_question_thread_ids),
+  };
+}
+
 export function createServerLifecycle(ctx: ServerContext) {
-  const readAll = (): StoredLifecycleRow[] =>
-    (
-      ctx.db
-        .prepare(
-          `SELECT thread_id, settled_at, settled_override,
-                  snoozed_until, snoozed_at, snooze_pending, parked_at,
-                  snoozed_question_thread_ids
-             FROM thread_lifecycle`,
-        )
-        .all() as LifecycleDbRow[]
-    ).map((row) => ({
-      threadId: row.thread_id,
-      parkedAt: row.parked_at,
-      settledAt: row.settled_at,
-      settledOverride: row.settled_override,
-      snoozedUntil: row.snoozed_until,
-      snoozedAt: row.snoozed_at,
-      snoozePending: row.snooze_pending === 1,
-      ...snoozedQuestions(row.snoozed_question_thread_ids),
-    }));
+  const readAll = (): StoredLifecycleRow[] => (ctx.db.prepare(SELECT_LIFECYCLE).all() as LifecycleDbRow[]).map(fromDb);
 
   const readOne = (threadId: string): StoredLifecycleRow | null => {
-    const row = ctx.db
-      .prepare(
-        `SELECT thread_id, settled_at, settled_override,
-                snoozed_until, snoozed_at, snooze_pending, parked_at,
-                snoozed_question_thread_ids
-           FROM thread_lifecycle
-          WHERE thread_id = ?`,
-      )
-      .get(threadId) as LifecycleDbRow | undefined;
-    return row
-      ? {
-          threadId: row.thread_id,
-          parkedAt: row.parked_at,
-          settledAt: row.settled_at,
-          settledOverride: row.settled_override,
-          snoozedUntil: row.snoozed_until,
-          snoozedAt: row.snoozed_at,
-          snoozePending: row.snooze_pending === 1,
-          ...snoozedQuestions(row.snoozed_question_thread_ids),
-        }
-      : null;
+    const row = ctx.db.prepare(`${SELECT_LIFECYCLE} WHERE thread_id = ?`).get(threadId) as LifecycleDbRow | undefined;
+    return row ? fromDb(row) : null;
   };
 
   const write = (row: StoredLifecycleRow, publish = true): void => {
@@ -92,8 +74,8 @@ export function createServerLifecycle(ctx: ServerContext) {
       .prepare(
         `INSERT INTO thread_lifecycle
          (thread_id, settled_at, settled_override, snoozed_until, snoozed_at, snooze_pending, parked_at,
-          snoozed_question_thread_ids)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          park_mode, snoozed_question_thread_ids)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(thread_id) DO UPDATE SET
          settled_at = excluded.settled_at,
          settled_override = excluded.settled_override,
@@ -101,6 +83,7 @@ export function createServerLifecycle(ctx: ServerContext) {
          snoozed_at = excluded.snoozed_at,
          snooze_pending = excluded.snooze_pending,
          parked_at = excluded.parked_at,
+         park_mode = excluded.park_mode,
          snoozed_question_thread_ids = excluded.snoozed_question_thread_ids`,
       )
       .run(
@@ -111,6 +94,7 @@ export function createServerLifecycle(ctx: ServerContext) {
         row.snoozedAt,
         row.snoozePending ? 1 : 0,
         row.parkedAt ?? null,
+        row.parkedAt == null ? null : (row.parkMode ?? "until-activity"),
         row.snoozedQuestionThreadIds?.length ? JSON.stringify(row.snoozedQuestionThreadIds) : null,
       );
     if (publish) {
@@ -134,6 +118,8 @@ export function createServerLifecycle(ctx: ServerContext) {
 
   const clearSettlingState = (threadId: string): boolean => {
     const row = readOne(threadId);
+    // A permanent park outlasts the thread's own turns.
+    if (parkModeOf(row) === "permanent") return false;
     if (row === null || (row.settledAt === null && row.settledOverride === null && row.parkedAt == null)) {
       return false;
     }
@@ -241,6 +227,8 @@ export function createServerLifecycle(ctx: ServerContext) {
         // Reversing an automatic rule is not new child activity. Keep the
         // user's manual shelf choice, including older parent-only settles.
         if (automaticOnly && (row.settledOverride != null || row.parkedAt != null || row.snoozedUntil != null)) break;
+        // Child work does not end a permanent park; the ancestors above it still wake.
+        if (parkModeOf(row) === "permanent") continue;
         ctx.db.prepare(`DELETE FROM thread_lifecycle WHERE thread_id = ?`).run(id);
         ids.push(id);
       }

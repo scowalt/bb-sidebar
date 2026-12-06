@@ -11,7 +11,7 @@ import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import type { useSidebarThreads } from "./bb-sdk";
 import type { SidebarProvider } from "./ProviderGlyph";
 import { DEFAULT_SIDEBAR_SETTINGS, type SidebarSettingsValues } from "./sidebar-settings";
-import type { ConfiguredSnoozePreset } from "./lifecycle";
+import type { ConfiguredSnoozePreset, ParkMode } from "./lifecycle";
 import type { LifecycleApi } from "./useLifecycle";
 import type { ShelfExpansionState } from "./ThreadInboxView";
 import { ListAnimationContext, type ListAnimationController } from "./useListMotion";
@@ -37,7 +37,7 @@ interface InboxContextInputs {
   activeThreadId: string | null;
   now: number;
   onNavigate: () => void;
-  parkThread: (thread: PluginSidebarThread) => void;
+  parkThread: (thread: PluginSidebarThread, mode?: ParkMode) => void;
   settleThread: (thread: PluginSidebarThread) => void;
   snoozeThread: (thread: PluginSidebarThread, until: number) => void;
   toggleChildExpansion: (threadId: string) => void;

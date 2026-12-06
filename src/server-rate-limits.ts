@@ -5,6 +5,7 @@ import { limitOf } from "./rate-limit-labels";
 import { runThreadTasks } from "./thread-tasks";
 import { portScanContract } from "./port-scan-contract";
 import type { createServerLifecycle } from "./server-lifecycle";
+import { parkModeOf } from "./lifecycle";
 
 type QueueEntry = Awaited<ReturnType<ServerContext["bb"]["sdk"]["threads"]["queuedMessages"]["list"]>>[number];
 const failedState = (state: QueueEntry["state"]) => state === "failed_exhausted" || state === "failed_retrying";
@@ -172,7 +173,9 @@ export function createServerRateLimits({ bb }: ServerContext, lifecycle: ReturnT
   async function snoozeScheduled(threadId: string, sendAt: number) {
     if (sendAt <= Date.now() + 1000) return;
     await lifecycle.withPinParentChange(threadId, async () => {
-      if (lifecycle.readOne(threadId)?.snoozedUntil === sendAt) return;
+      const row = lifecycle.readOne(threadId);
+      // A snooze would replace a permanent park, which returns on its own once the Continue starts a turn.
+      if (row?.snoozedUntil === sendAt || parkModeOf(row) === "permanent") return;
       const thread = await bb.sdk.threads.get({ threadId });
       if (thread.pinnedAt !== null) await bb.sdk.threads.unpin({ threadId });
       lifecycle.write({
