@@ -13,7 +13,6 @@ describe("four-level sidebar hierarchy", () => {
     ["none", null, ""],
     ["waiting-for-input", "needs-you", ", 1 need you"],
     ["unread-error", "failed", ", 1 failed"],
-    ["unread-success", "done", ", 1 done"],
     ["runtime", "working", ", 1 working"],
   ] as const)("retains full active/attention path for %s", (indicator, status, phrase) => {
     const active = status === null;

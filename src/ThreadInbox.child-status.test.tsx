@@ -1,26 +1,21 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { renderSlot } from "./test-slot";
-import { resolveThreadStatus } from "./bb-sdk";
-import { inbox, defaultSidebarSettings, thread, listProps, render, deferred, loadInboxApp } from "./test-inbox";
+import {
+  inbox,
+  defaultSidebarSettings,
+  thread,
+  listProps,
+  listedChild,
+  render,
+  deferred,
+  loadInboxApp,
+} from "./test-inbox";
 
 vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
-
-/** A child as bb lists it: bb's resolver sets its indicator. */
-function listedChild(overrides: Partial<PluginSidebarThread>): PluginSidebarThread {
-  const child = thread({ parentThreadId: "parent", ...overrides });
-  const { indicator, label } = resolveThreadStatus({
-    thread: child,
-    hiddenThreads: [],
-    hasUnsubmittedDraft: false,
-    rowStatus: null,
-  });
-  return { ...child, indicator, indicatorLabel: label };
-}
 
 describe("ThreadInbox", () => {
   it("rereads settings changed while a load is in flight instead of keeping its older answer", async () => {
@@ -164,12 +159,8 @@ describe("ThreadInbox", () => {
     const rendered = render([
       thread({ id: "parent", title: "Parent" }),
       listedChild({ id: "failed", title: "Failed child", status: "error", isUnread: true }),
-      thread({
-        id: "unread",
-        title: "Unread child",
-        parentThreadId: "parent",
-        indicator: "unread-success",
-      }),
+      // bb marks a finished turn as news for top-level threads only.
+      listedChild({ id: "unread", title: "Unread child", status: "idle", isUnread: true }),
       thread({
         id: "waiting",
         title: "Waiting child",
@@ -212,7 +203,7 @@ describe("ThreadInbox", () => {
     ]);
 
     const badge = screen.getByRole("button", {
-      name: "7 child threads, 1 failed, 2 need you, 1 done, 2 working",
+      name: "7 child threads, 1 failed, 2 need you, 2 working",
     });
     fireEvent.click(badge);
 
@@ -220,7 +211,7 @@ describe("ThreadInbox", () => {
     expect(badge.querySelector('[data-icon="ChevronUp"]')).not.toBeNull();
     const childList = screen.getByRole("list", { name: "Child threads" });
     expect(childList.getAttribute("data-child-thread-list")).toBe("sidebar");
-    for (const label of ["Failed", "Unread", "Monitoring · 5m", "Planning · 5m"]) {
+    for (const label of ["Failed", "Monitoring · 5m", "Planning · 5m"]) {
       expect(within(childList).getByText(label)).toBeDefined();
     }
     expect(within(childList).getAllByText("Needs you")).toHaveLength(2);
@@ -229,7 +220,7 @@ describe("ThreadInbox", () => {
 
     for (const name of [
       "Open child thread: Failed child, Failed",
-      "Open child thread: Unread child, Unread",
+      "Open child thread: Unread child",
       "Open child thread: Waiting child, Needs you",
       "Open child thread: Monitoring child, Monitoring · 5m",
       "Open child thread: Planning child, Planning · 5m",

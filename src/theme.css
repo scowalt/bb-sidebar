@@ -92,8 +92,6 @@
   --bb-sidebar-badge-failed-bg: var(--bb-sidebar-red-100);
   --bb-sidebar-badge-needs-you-fg: var(--bb-sidebar-amber-700);
   --bb-sidebar-badge-needs-you-bg: var(--bb-sidebar-amber-100);
-  --bb-sidebar-badge-done-fg: var(--bb-sidebar-emerald-700);
-  --bb-sidebar-badge-done-bg: var(--bb-sidebar-emerald-100);
   --bb-sidebar-badge-working-fg: var(--bb-sidebar-sky-700);
   --bb-sidebar-badge-working-bg: var(--bb-sidebar-sky-100);
 
@@ -162,8 +160,6 @@
   --bb-sidebar-badge-failed-bg: color-mix(in oklab, var(--bb-sidebar-red-950) 60%, transparent);
   --bb-sidebar-badge-needs-you-fg: var(--bb-sidebar-amber-300);
   --bb-sidebar-badge-needs-you-bg: color-mix(in oklab, var(--bb-sidebar-amber-950) 60%, transparent);
-  --bb-sidebar-badge-done-fg: var(--bb-sidebar-emerald-300);
-  --bb-sidebar-badge-done-bg: color-mix(in oklab, var(--bb-sidebar-emerald-950) 60%, transparent);
   --bb-sidebar-badge-working-fg: var(--bb-sidebar-sky-300);
   --bb-sidebar-badge-working-bg: color-mix(in oklab, var(--bb-sidebar-sky-950) 60%, transparent);
 
