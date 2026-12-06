@@ -75,6 +75,10 @@
 
 - Settling a thread now marks the thread and its subthreads read in bb, both on manual Settle and automatic settle, and clears already-settled unread threads once on startup so bb’s unread dock badge no longer stays lit for settled work. Undoing a manual Settle restores unread state for threads that the settle marked read.
 
+### Fixed
+
+- A parent's child badge turns red with the failure mark when a child thread's turn fails. bb never marks a child thread's failure unread, so the badge used to stay grey and show only the child's icon. The failed child also stays in view under a collapsed parent when **Show children that need attention** is on (the default), as other children with a status do.
+
 ## [0.3.22] - 2026-12-05
 
 ### Added
