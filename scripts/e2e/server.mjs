@@ -184,6 +184,13 @@ export async function startScratchServer() {
             );
             return;
           }
+          // A thread whose messages name FAIL_FIXTURE_TURN gets a request error, so
+          // its turns fail, until a later message names RECOVER_FIXTURE_TURN.
+          if (body.includes("FAIL_FIXTURE_TURN") && !body.includes("RECOVER_FIXTURE_TURN")) {
+            response.writeHead(400, { "content-type": "application/json" });
+            response.end(JSON.stringify({ error: { message: "Fixture turn failed", type: "invalid_request_error" } }));
+            return;
+          }
           // Keep a real Codex turn running until the fixture cancels it.
           response.writeHead(200, { "content-type": "text/event-stream" });
           response.flushHeaders();
