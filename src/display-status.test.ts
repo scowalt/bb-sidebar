@@ -17,7 +17,8 @@ import { isThreadWorkingForDisplay, isWorkingTree } from "./working-tree";
  * through today's code. The table of differences is the whole of the
  * behaviour change: a thread that is not running yet or whose machine is
  * disconnected stops counting as working for display, and another plugin's
- * running status starts to. Anything else fails the test.
+ * running status starts to. A child's failed turn also counts as failed,
+ * since bb's resolver never marks a child unread. Anything else fails the test.
  */
 
 // The sidebar's rules before bb's resolver, frozen as the baseline.
@@ -196,6 +197,8 @@ const idleParent = {
 /** Why a difference is allowed, or "unexpected". */
 function reason(thread: PluginSidebarThread, rowStatus: string, before: unknown, after: unknown): string {
   const counts = Object.values(thread.activity).some((count) => count > 0);
+  if (after === "failed" && thread.parentThreadId !== null && thread.status === "error")
+    return "a child's failed turn, which bb never marks unread-error";
   if (rowStatus === "running" && (before === false || before === null) && (after === true || after === "working"))
     return "D2: another plugin's running status counts as working";
   if (
@@ -293,7 +296,10 @@ describe("display status against the rules before bb's resolver", () => {
     // "working-draft" over an unread result on a thread with a background
     // agent or command. A failed send there still reads "Send failed".
     expect(differences()).toEqual({
-      'emitted | child status kind (child) | D2: another plugin\'s running status counts as working | null -> "working"': 16,
+      'emitted | child status kind (child) | D2: another plugin\'s running status counts as working | null -> "working"': 12,
+      'emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | "needs-you" -> "failed"': 320,
+      'emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | "working" -> "failed"': 300,
+      'emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | null -> "failed"': 20,
       "emitted | display working (child) | D2: another plugin's running status counts as working | false -> true": 8,
       "emitted | display working (child) | D2: runtimeStatus pending no longer counts as working | true -> false": 16,
       "emitted | display working (child) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 16,
@@ -315,7 +321,10 @@ describe("display status against the rules before bb's resolver", () => {
       'emitted | row (top-level, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Plugin status"': 96,
       'emitted | row (top-level, listed runtime) | owner: bb shows another plugin\'s status over a working draft | "Drafting [working-draft glyph]" -> "plugin status: Waiting for CI"': 96,
       'emitted | row (top-level, listed unread-success) | owner: bb\'s working-draft over an unread result | "Unread" -> "Drafting [working-draft glyph]"': 6,
-      'never emitted | child status kind (child) | D2: another plugin\'s running status counts as working | null -> "working"': 80,
+      'never emitted | child status kind (child) | D2: another plugin\'s running status counts as working | null -> "working"': 68,
+      'never emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | "needs-you" -> "failed"': 2240,
+      'never emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | "working" -> "failed"': 2180,
+      'never emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | null -> "failed"': 60,
       "never emitted | display working (child) | D2: another plugin's running status counts as working | false -> true": 24,
       "never emitted | display working (child) | D2: runtimeStatus pending no longer counts as working | true -> false": 48,
       "never emitted | display working (child) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 48,

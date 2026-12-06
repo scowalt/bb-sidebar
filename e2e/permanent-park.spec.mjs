@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { seed, seededTest as test } from "./seeds.mjs";
 import { join } from "node:path";
-import { cli, expand, fixture, link, menu, open, reset, rpc } from "./helpers.mjs";
+import { cli, expand, fixture, link, menu, open, reset, rpc, shelf } from "./helpers.mjs";
 
 const parkMode = async (request, threadId) =>
   (await rpc(request, "listLifecycle")).rows.find((row) => row.threadId === threadId)?.parkMode;
@@ -54,7 +54,7 @@ test("a thread parked permanently while it works stays on Parked through its nex
 test("a child's failed turn shows a permanently parked parent in Active until the child runs again", async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   test.setTimeout(120_000);
   await reset(request);
   await open(page);
@@ -90,6 +90,13 @@ test("a child's failed turn shows a permanently parked parent in Active until th
     await expect(link(page, title)).toBeVisible();
     await expect(link(page, title, "Parked")).toHaveCount(0);
     expect(await parkMode(request, parent.id)).toBe("permanent");
+    // bb gives a child no unread indicator; the parent's badge still marks the failure.
+    const badge = shelf(page, "Active")
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: title, exact: true }) })
+      .getByRole("button", { name: "1 child thread, 1 failed", exact: true });
+    await expect(badge).toHaveAttribute("data-child-status", "failed");
+    await page.screenshot({ path: testInfo.outputPath("failed-child-badge.png") });
 
     // Its next turn clears the failure, and the tree goes back to Parked while it runs.
     await cli(["thread", "tell", childId, "RECOVER_FIXTURE_TURN"]);
