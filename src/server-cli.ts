@@ -10,6 +10,7 @@ import {
   placementSignals,
   resolveRowShelf,
   parkModeOf,
+  hasFailed,
 } from "./lifecycle";
 import { placeOnRowShelves, shelfRowIds, threadStoredTitle } from "./inbox";
 import { askingThreadsByThread } from "./child-status";
@@ -84,6 +85,8 @@ export function createServerCli(
     // A child's question shows inside its parent's row, so it counts as the
     // parent's own, as it does in the sidebar.
     const asking = askingThreadsByThread(threads, (thread) => thread.hasPendingInteraction);
+    // So does a child's failure, which brings back a permanently parked parent.
+    const failing = askingThreadsByThread(threads, hasFailed);
     // A snooze can wait on messages scheduled for later, which bb reports as
     // queued work.
     const snoozedWithWaitingQueue = candidates.filter(
@@ -95,7 +98,12 @@ export function createServerCli(
     return (thread: CleanupThread) => {
       const row = readOne(thread.id) ?? undefined;
       const askingThreadIds = asking.get(thread.id) ?? [];
-      const signals = { ...threadSignals(thread), hasPendingInteraction: askingThreadIds.length > 0, askingThreadIds };
+      const signals = {
+        ...threadSignals(thread),
+        hasPendingInteraction: askingThreadIds.length > 0,
+        hasFailed: failing.has(thread.id),
+        askingThreadIds,
+      };
       const placement = placementSignals(signals, {
         row,
         queuedWork: thread.queuedWork,
