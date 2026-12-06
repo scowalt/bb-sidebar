@@ -9,6 +9,7 @@
 ### Fixed
 
 - A parent's child badge turns red with the failure mark when a child thread's turn fails. bb never marks a child thread's failure unread, so the badge used to stay grey and show only the child's icon. The failed child also stays in view under a collapsed parent when **Show children that need attention** is on (the default), as other children with a status do.
+- A child thread whose turn failed reads **Failed** in its row and its hover card, as a top-level thread's failure does, until its next turn. It used to show only its age.
 
 ## [0.3.22] - 2026-12-05
 

@@ -2,6 +2,7 @@
 import { expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
+import { resolveThreadStatus } from "./bb-sdk";
 import {
   inbox,
   defaultSidebarSettings,
@@ -71,6 +72,24 @@ it("shows direct subthreads in the hover card and opens them by keyboard or clic
   fireEvent.click(within(reopened).getByRole("link", { name: "Open subthread: Review" }));
   expect(rendered.linkCalls).toContainEqual({ href: "/projects/proj_1/threads/b", split: false });
   expect(screen.queryByRole("dialog", { name: "Thread details" })).toBeNull();
+});
+it("marks a subthread whose turn failed in the hover card", async () => {
+  const failedChild = thread({ id: "failed", parentThreadId: "parent", title: "Failing subagent", status: "error" });
+  // What bb sends for it: bb keeps unread state for top-level threads only.
+  const { indicator, label } = resolveThreadStatus({
+    thread: failedChild,
+    hiddenThreads: [],
+    hasUnsubmittedDraft: false,
+    rowStatus: null,
+  });
+  expect(indicator).toBe("none");
+  render([thread({ id: "parent", title: "Parent work" }), { ...failedChild, indicator, indicatorLabel: label }]);
+  act(() => screen.getByRole("link", { name: "Parent work" }).focus());
+  const details = await screen.findByRole("dialog", { name: "Thread details" });
+  fireEvent.click(within(details).getByRole("button", { name: "Subthreads (1)", expanded: false }));
+  const list = within(details).getByRole("list", { name: "Subthreads" });
+  expect(list.textContent).toContain("Codex · Thread failed");
+  expect(list.querySelector('[data-icon="CircleX"]')).not.toBeNull();
 });
 // SDK fake pointerdown is a source-binding probe, not a completed drop.
 it("binds hover subthread sources only to their open buttons", async () => {

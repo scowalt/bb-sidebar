@@ -1,12 +1,26 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { renderSlot } from "./test-slot";
+import { resolveThreadStatus } from "./bb-sdk";
 import { inbox, defaultSidebarSettings, thread, listProps, render, deferred, loadInboxApp } from "./test-inbox";
 
 vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
 await loadInboxApp();
+
+/** A child as bb lists it: bb's resolver sets its indicator. */
+function listedChild(overrides: Partial<PluginSidebarThread>): PluginSidebarThread {
+  const child = thread({ parentThreadId: "parent", ...overrides });
+  const { indicator, label } = resolveThreadStatus({
+    thread: child,
+    hiddenThreads: [],
+    hasUnsubmittedDraft: false,
+    rowStatus: null,
+  });
+  return { ...child, indicator, indicatorLabel: label };
+}
 
 describe("ThreadInbox", () => {
   it("rereads settings changed while a load is in flight instead of keeping its older answer", async () => {
@@ -126,6 +140,18 @@ describe("ThreadInbox", () => {
     expect(grandchildRow.querySelector("[data-foreign-project]")).toBeNull();
   });
 
+  it("reads Failed on a child whose turn failed, as a top-level row does", () => {
+    const failedChild = listedChild({ id: "failed", title: "Failed child", status: "error", isUnread: true });
+    // bb keeps unread state for top-level threads only, so it sends no failure.
+    expect(failedChild.indicator).toBe("none");
+    render([thread({ id: "parent", title: "Parent" }), failedChild]);
+    fireEvent.click(screen.getByRole("button", { name: "1 child thread, 1 failed" }));
+
+    const childList = screen.getByRole("list", { name: "Child threads" });
+    expect(within(childList).getByRole("link", { name: "Open child thread: Failed child, Failed" })).toBeDefined();
+    expect(within(childList).getByText("Failed").className).toContain("text-[color:var(--bb-sidebar-tone-error)]");
+  });
+
   it("shows every child status or an idle age in expanded rows and accessible names", async () => {
     const minute = Math.floor(Date.now() / 60_000) * 60_000;
     window.localStorage.setItem(
@@ -137,12 +163,7 @@ describe("ThreadInbox", () => {
     );
     const rendered = render([
       thread({ id: "parent", title: "Parent" }),
-      thread({
-        id: "failed",
-        title: "Failed child",
-        parentThreadId: "parent",
-        indicator: "unread-error",
-      }),
+      listedChild({ id: "failed", title: "Failed child", status: "error", isUnread: true }),
       thread({
         id: "unread",
         title: "Unread child",
