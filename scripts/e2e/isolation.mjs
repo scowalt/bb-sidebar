@@ -12,6 +12,7 @@ async function inspect(command, args, env, allowEmpty = false) {
     return (await execute(command, args, { env, timeout: 10_000, maxBuffer: 8 * 1024 * 1024 })).stdout;
   } catch (error) {
     // ps/lsof return 1 when a sampled process exited or has no matching socket.
+    // lsof runs with -w, so any stderr here is an error, not a warning.
     if (allowEmpty && error.code === 1 && !error.stderr) return "";
     throw new Error(`Isolation inspection failed: ${command}: ${error.code ?? error.message}`);
   }
@@ -110,12 +111,12 @@ export function createIsolationGuard(rootPid, scratch, env, logPath, realHome) {
     if (!processes.some(({ pid }) => pid === rootPid)) throw new Error("Scratch server disappeared during inspection");
     const tcp = await inspect(
       "lsof",
-      ["-nP", "-a", "-p", [...ids].join(","), "-iTCP", "-sTCP:ESTABLISHED", "-Fpn"],
+      ["-w", "-nP", "-a", "-p", [...ids].join(","), "-iTCP", "-sTCP:ESTABLISHED", "-Fpn"],
       env,
       true,
     );
     const outside = outsideConnections(tcp);
-    const openFiles = await inspect("lsof", ["-nP", "-a", "-p", [...ids].join(","), "-Fpn"], env, true);
+    const openFiles = await inspect("lsof", ["-w", "-nP", "-a", "-p", [...ids].join(","), "-Fpn"], env, true);
     const forbiddenFiles = protectedFiles(openFiles, roots);
     appendFileSync(
       logPath,
