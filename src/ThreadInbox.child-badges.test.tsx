@@ -4,7 +4,16 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
 import { resolveThreadStatus } from "./bb-sdk";
 import { cacheSidebarSettings } from "./sidebar-settings";
-import { inbox, defaultSidebarSettings, thread, defaultProviders, listProps, render, loadInboxApp } from "./test-inbox";
+import {
+  inbox,
+  defaultSidebarSettings,
+  thread,
+  defaultProviders,
+  listProps,
+  listedChild,
+  render,
+  loadInboxApp,
+} from "./test-inbox";
 
 vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
@@ -81,12 +90,8 @@ describe("ThreadInbox", () => {
         parentThreadId: "parent",
         indicator: "runtime",
       }),
-      thread({
-        id: "done",
-        title: "Done child",
-        parentThreadId: "parent",
-        indicator: "unread-success",
-      }),
+      // A finished, unread child is not news: bb marks that for top-level threads only.
+      listedChild({ id: "done", title: "Done child", status: "idle", isUnread: true }),
       thread({
         id: "quiet",
         title: "Quiet child",
@@ -101,7 +106,7 @@ describe("ThreadInbox", () => {
     ]);
 
     const badge = screen.getByRole("button", {
-      name: "3 child threads, 1 failed, 1 done, 1 working",
+      name: "3 child threads, 1 failed, 1 working",
     });
     expect(badge.getAttribute("data-child-status")).toBe("failed");
     expect(badge.className).toContain("bg-[color:var(--bb-sidebar-badge-failed-bg)]");
@@ -193,12 +198,7 @@ describe("ThreadInbox", () => {
         hasPendingInteraction: true,
         indicator: "waiting-for-input",
       }),
-      thread({
-        id: "unread",
-        title: "Unread child",
-        parentThreadId: "parent",
-        indicator: "unread-success",
-      }),
+      listedChild({ id: "unread", title: "Unread child", status: "idle", isUnread: true }),
       thread({
         id: "working",
         title: "Working child",
@@ -218,10 +218,11 @@ describe("ThreadInbox", () => {
 
     // Nothing was expanded: the list below is the collapsed view.
     const childList = screen.getByRole("list", { name: "Child threads" });
-    for (const title of ["Failed child", "Waiting child", "Unread child", "Working child", "Carrier child"]) {
+    for (const title of ["Failed child", "Waiting child", "Working child", "Carrier child"]) {
       expect(within(childList).getByText(title)).toBeDefined();
     }
-    expect(within(childList).queryByText("Idle child")).toBeNull();
+    // A finished child folds like an idle one: bb marks it unread for top-level threads only.
+    for (const title of ["Unread child", "Idle child"]) expect(within(childList).queryByText(title)).toBeNull();
     expect(
       within(screen.getByRole("list", { name: "Grandchildren of Carrier child" })).getByText("Failed grandchild"),
     ).toBeDefined();

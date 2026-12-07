@@ -1,5 +1,5 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
-import type { ChildStatusKind } from "./child-status";
+import type { StatusKind } from "./child-status";
 import type { OrderUnit } from "./pinned-order";
 import { visibleInboxThreads } from "./inbox";
 
@@ -24,7 +24,7 @@ const MIN_PROJECT_GROUP_SIZE = 2;
 
 /** How many hidden threads have this status. */
 export interface GroupAlert {
-  kind: ChildStatusKind;
+  kind: StatusKind;
   count: number;
 }
 

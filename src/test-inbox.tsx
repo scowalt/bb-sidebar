@@ -5,6 +5,7 @@ import type { useSdk } from "@get-bb/plugin-sdk/app";
 import { makeThreadResponse } from "@get-bb/plugin-sdk/testing";
 import { renderSlot } from "./test-slot";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
+import { resolveThreadStatus } from "./bb-sdk";
 import { deferred, sidebarThread } from "./test-fixtures";
 import type { SidebarProvider } from "./ProviderGlyph";
 
@@ -123,6 +124,18 @@ export function thread(overrides: Partial<PluginSidebarThread> = {}): PluginSide
     ...overrides,
     href: overrides.href ?? `/projects/${overrides.projectId ?? "proj_1"}/threads/${overrides.id ?? "thr_1"}`,
   });
+}
+
+/** A child of "parent" as bb lists it: bb's resolver sets its indicator. */
+export function listedChild(overrides: Partial<PluginSidebarThread>): PluginSidebarThread {
+  const child = thread({ parentThreadId: "parent", ...overrides });
+  const { indicator, label } = resolveThreadStatus({
+    thread: child,
+    hiddenThreads: [],
+    hasUnsubmittedDraft: false,
+    rowStatus: null,
+  });
+  return { ...child, indicator, indicatorLabel: label };
 }
 
 function provider(id: string, displayName: string, logoUrl: string | null): SidebarProvider {
