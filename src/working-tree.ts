@@ -1,6 +1,7 @@
 import type { PluginSidebarThread, PluginSidebarThreadRowStatus } from "@get-bb/plugin-sdk/app";
 import { resolveThreadStatus } from "./bb-sdk";
-import { childSubtree, threadNeedsAttention, type ThreadWorking } from "./child-status";
+import { childSubtree, threadAsksForInput, threadNeedsAttention, type ThreadWorking } from "./child-status";
+import { hasFailed } from "./lifecycle";
 
 /**
  * Whether a thread is working, for display: bb's own rule, from bb's status
@@ -21,17 +22,32 @@ export function isThreadWorkingForDisplay(
 }
 
 /** What the descendants of a thread are doing, as far as its row is concerned. */
-type DescendantWork = "attention" | "working" | "idle";
+interface DescendantWork {
+  /** A descendant is blocked on the user. */
+  asks: boolean;
+  /** A descendant's row reads Failed. */
+  failed: boolean;
+  /** A descendant that has not failed is at work. */
+  working: boolean;
+}
 
-/** One walk of the subtree: a descendant that needs you (a question or a failure) wins, then live work. */
+/**
+ * One walk of the subtree. A failed descendant counts as failed, as on the
+ * parent's badge, even while its background commands or another plugin's
+ * running status go on: bb never marks a child's failure unread, so its work
+ * would otherwise keep the tree on Working, compact, with the failure hidden.
+ */
 function descendantWork(
   childThreads: readonly PluginSidebarThread[],
   childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>,
   isWorking: ThreadWorking,
 ): DescendantWork {
   const descendants = childSubtree(childThreads, childrenByParent);
-  if (descendants.some(threadNeedsAttention)) return "attention";
-  return descendants.some(isWorking) ? "working" : "idle";
+  return {
+    asks: descendants.some(threadAsksForInput),
+    failed: descendants.some((child) => threadNeedsAttention(child) && !threadAsksForInput(child)),
+    working: descendants.some((child) => !hasFailed(child) && isWorking(child)),
+  };
 }
 
 /**
@@ -55,15 +71,15 @@ export function isWorkingTree(
 ): boolean {
   if (threadNeedsAttention(thread)) return false;
   const work = descendantWork(childThreads, childrenByParent, isWorking);
-  return work !== "attention" && (isWorking(thread) || work === "working");
+  return !work.asks && !work.failed && (isWorking(thread) || work.working);
 }
 
 /**
  * A thread's unread result waits on work still running under it: its own
  * background agents, or any descendant at work. bb paints "unread-success"
  * only on a root whose finished turn is unread, so a failure, a question and
- * a failed send never match. A descendant asking for input or failing ends
- * the wait, since that is the user's cue. The thread's own background commands never
+ * a failed send never match. A descendant asking for input ends the wait,
+ * since that is the user's cue. The thread's own background commands never
  * hold it: a dev server runs forever.
  */
 export function holdsUnreadForWork(
@@ -74,7 +90,7 @@ export function holdsUnreadForWork(
 ): boolean {
   if (thread.indicator !== "unread-success") return false;
   const work = descendantWork(childThreads, childrenByParent, isWorking);
-  return work !== "attention" && (thread.activity.backgroundAgents > 0 || work === "working");
+  return !work.asks && (thread.activity.backgroundAgents > 0 || work.working);
 }
 
 /** The ids of the threads whose unread waits for their work, by `holdsUnreadForWork`. */
