@@ -91,13 +91,13 @@ describe("childSubtree", () => {
 
 describe("full child subtree", () => {
   it.each([
-    ["waiting-for-input", "needs-you"],
-    ["unread-error", "failed"],
-    ["runtime", "working"],
-  ] as const)("rolls up fourth-level %s", (indicator, dominant) => {
+    ["waiting-for-input", { indicator: "waiting-for-input" }, "needs-you"],
+    ["a failed turn", { status: "error" }, "failed"],
+    ["runtime", { indicator: "runtime" }, "working"],
+  ] as const)("rolls up fourth-level %s", (_name, fields, dominant) => {
     const c = thread({ id: "c" });
     const g = thread({ id: "g", parentThreadId: "c" });
-    const gg = thread({ id: "gg", parentThreadId: "g", indicator });
+    const gg = thread({ id: "gg", parentThreadId: "g", ...fields });
     const subtree = childSubtree(
       [c],
       new Map([
@@ -113,7 +113,7 @@ describe("full child subtree", () => {
     const c = thread({ id: "c" });
     const g = thread({ id: "g" });
     const archived = thread({ id: "archived", isArchived: true });
-    const hidden = thread({ id: "hidden", indicator: "unread-error" });
+    const hidden = thread({ id: "hidden", parentThreadId: "archived", status: "error" });
     const sibling = thread({ id: "sibling" });
     const map = new Map([
       ["c", [g, archived, sibling]],
