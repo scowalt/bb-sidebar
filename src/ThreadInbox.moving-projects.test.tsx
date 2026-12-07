@@ -73,7 +73,9 @@ describe("ThreadInbox", () => {
 
         fireEvent.click(header);
         expect(header.getAttribute("aria-expanded")).toBe("false");
-        expect(header.getAttribute("aria-label")).toBe(activeThreadId ? "Web (2)" : "Web (2), 1 working");
+        expect(header.getAttribute("aria-label")).toBe(
+          activeThreadId ? "Web (2), 1 failed" : "Web (2), 1 failed, 1 working",
+        );
         expect(
           within(project)
             .queryAllByRole("link")

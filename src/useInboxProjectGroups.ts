@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { childSubtree, type ThreadWorking } from "./child-status";
+import type { ThreadWorking } from "./child-status";
 import type { InboxDragOrder } from "./drag-reorder-geometry";
 import { allOrderUnits, layoutActiveGroups, projectGroupView, siblingScope, unitsAtScope } from "./environment-groups";
 import { mergeProjectOrder, projectOrderUnits, unitProjectId, visibleShelfThreads } from "./inbox-layout";
@@ -174,14 +174,11 @@ export function useInboxProjectGroups({
   const view = useMemo((): ProjectViewUnit[] => {
     if (!projectMode) return [];
     if (expanded) {
-      return projectGroupView(
-        units,
-        collapsedProjects,
-        collapsedEnvironments,
-        activeThreadId,
-        (hidden) => childSubtree(hidden, childrenByParentId).filter(isWorking).length,
+      return projectGroupView(units, collapsedProjects, collapsedEnvironments, activeThreadId, {
+        childrenByParent: childrenByParentId,
+        isWorking,
         heldUnreadIds,
-      );
+      });
     }
     // A folded shelf keeps its few rows in their projects' slots.
     const visibleIds = new Set(visibleInbox.map((thread) => thread.id));

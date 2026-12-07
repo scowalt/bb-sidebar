@@ -1,7 +1,7 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import { layoutActiveThreadsByProject, projectOrderUnits, visibleShelfThreads } from "./inbox-layout";
 import type { GroupAlert, ProjectUnit, ProjectViewUnit } from "./inbox-layout";
-import { threadNewsKind } from "./child-status";
+import { childStatusKind, childSubtree, threadNewsKind, type ThreadWorking } from "./child-status";
 import type { OrderUnit } from "./pinned-order";
 
 export function environmentUnitKey(projectId: string, environmentId: string): string {
@@ -96,24 +96,40 @@ export function unitsAtScope(units: readonly ProjectUnit[], parentKey: string | 
 
 const ALERT_KINDS: readonly GroupAlert["kind"][] = ["failed", "needs-you", "done", "working"];
 
-type CountWorking = (roots: readonly PluginSidebarThread[]) => number;
+/** What a collapsed group needs to say what its hidden threads are doing. */
+export type HiddenThreadStatus = {
+  childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>;
+  isWorking: ThreadWorking;
+  /** Parents whose unread waits on their agents' work. */
+  heldUnreadIds: ReadonlySet<string>;
+};
 
+/**
+ * Each hidden thread counts once, by its most urgent kind: a hidden row as
+ * its row reads (its news, else its work), a thread under one as the
+ * parent's child badge counts it. Leftover work never adds "working" to a
+ * thread that failed, asks for you or has unread news.
+ */
 function hiddenAlerts(
   threads: readonly PluginSidebarThread[],
   shown: readonly PluginSidebarThread[],
-  countWorking: CountWorking,
-  heldUnreadIds: ReadonlySet<string>,
+  { childrenByParent, isWorking, heldUnreadIds }: HiddenThreadStatus,
 ): GroupAlert[] {
   const shownIds = new Set(shown.map((thread) => thread.id));
   const hidden = threads.filter((thread) => !shownIds.has(thread.id));
-  const counts = new Map<GroupAlert["kind"], number>();
-  for (const thread of hidden) {
-    const kind = threadNewsKind(thread);
+  const hiddenIds = new Set(hidden.map((thread) => thread.id));
+  const kindOf = (thread: PluginSidebarThread): GroupAlert["kind"] | null => {
+    if (!hiddenIds.has(thread.id)) return childStatusKind(thread, isWorking);
+    const news = threadNewsKind(thread);
     // A parent standing by for its agents has no news yet.
-    if (kind === "done" && heldUnreadIds.has(thread.id)) continue;
+    if (news && !(news === "done" && heldUnreadIds.has(thread.id))) return news;
+    return isWorking(thread) ? "working" : null;
+  };
+  const counts = new Map<GroupAlert["kind"], number>();
+  for (const thread of childSubtree(hidden, childrenByParent)) {
+    const kind = kindOf(thread);
     if (kind) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
-  counts.set("working", countWorking(hidden));
   return ALERT_KINDS.flatMap((kind) => {
     const count = counts.get(kind) ?? 0;
     return count > 0 ? [{ kind, count }] : [];
@@ -125,8 +141,7 @@ export function projectGroupView(
   collapsedProjects: ReadonlySet<string>,
   collapsedEnvironments: ReadonlySet<string>,
   activeThreadId: string | null,
-  countWorking: CountWorking,
-  heldUnreadIds: ReadonlySet<string>,
+  hiddenStatus: HiddenThreadStatus,
 ): ProjectViewUnit[] {
   return units.map((unit) => {
     if (unit.kind === "thread") return unit;
@@ -138,18 +153,11 @@ export function projectGroupView(
       ...unit,
       expanded,
       threadCount: unit.threads.length,
-      alerts: expanded ? [] : hiddenAlerts(unit.threads, threads, countWorking, heldUnreadIds),
+      alerts: expanded ? [] : hiddenAlerts(unit.threads, threads, hiddenStatus),
       threads,
       children:
         expanded && unit.children
-          ? projectGroupView(
-              unit.children,
-              collapsedProjects,
-              collapsedEnvironments,
-              activeThreadId,
-              countWorking,
-              heldUnreadIds,
-            )
+          ? projectGroupView(unit.children, collapsedProjects, collapsedEnvironments, activeThreadId, hiddenStatus)
           : undefined,
     };
   });

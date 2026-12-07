@@ -13,7 +13,8 @@ import {
   visibleShelfThreads,
   activeRepresentativeThreadId,
 } from "./inbox-layout";
-import { layoutActiveGroups, projectGroupView } from "./environment-groups";
+import { layoutActiveGroups, projectGroupView, type HiddenThreadStatus } from "./environment-groups";
+import { isThreadWorkingForDisplay } from "./working-tree";
 
 describe("layoutActiveThreadsByProject", () => {
   it("groups repeated projects at their first slot while preserving member order", () => {
@@ -213,6 +214,12 @@ describe("projectUnitKey", () => {
 });
 
 describe("projectGroupView alerts", () => {
+  const status = (fields: Partial<HiddenThreadStatus> = {}): HiddenThreadStatus => ({
+    childrenByParent: new Map(),
+    isWorking: (thread) => isThreadWorkingForDisplay(thread, null),
+    heldUnreadIds: new Set(),
+    ...fields,
+  });
   const threads = [
     thread({ id: "done", projectId: "p", indicator: "unread-success" }),
     thread({ id: "asks", projectId: "p", hasPendingInteraction: true }),
@@ -222,14 +229,7 @@ describe("projectGroupView alerts", () => {
     thread({ id: "idle", projectId: "p" }),
   ];
   const view = (collapsed: string[], activeThreadId: string | null = null) =>
-    projectGroupView(
-      layoutActiveGroups(threads, false),
-      new Set(collapsed),
-      new Set(),
-      activeThreadId,
-      (hidden) => hidden.filter((thread) => thread.runtimeStatus === "active").length,
-      new Set(),
-    );
+    projectGroupView(layoutActiveGroups(threads, false), new Set(collapsed), new Set(), activeThreadId, status());
 
   it("counts hidden statuses, with work after the more urgent dots", () => {
     expect(view(["p"])[0]).toMatchObject({
@@ -263,14 +263,38 @@ describe("projectGroupView alerts", () => {
       thread({ id: "orphan", projectId: "p", parentThreadId: "archived", status: "error" }),
       thread({ id: "read-failure", projectId: "p", status: "error" }),
     ];
+    const [group] = projectGroupView(layoutActiveGroups(rows, false), new Set(["p"]), new Set(), null, status());
+    expect(group).toMatchObject({ alerts: [{ kind: "failed", count: 1 }] });
+  });
+  it("counts each hidden thread once: a row by what it reads, a thread under one as its parent's badge does", () => {
+    const command = { workflows: 0, backgroundAgents: 0, backgroundCommands: 1, planMode: 0 };
+    const rows = [
+      thread({ id: "failed", projectId: "p", indicator: "unread-error", status: "error", activity: command }),
+      thread({ id: "asks", projectId: "p", hasPendingInteraction: true, activity: command }),
+      thread({ id: "done", projectId: "p", indicator: "unread-success", activity: command }),
+      thread({ id: "held", projectId: "p", indicator: "unread-success" }),
+      thread({ id: "read-failure", projectId: "p", status: "error", activity: command }),
+    ];
+    const failedChild = thread({ id: "c1", parentThreadId: "held", status: "error", activity: command });
+    const askingChild = thread({ id: "c2", parentThreadId: "held", hasPendingInteraction: true });
+    const workingChild = thread({ id: "c3", parentThreadId: "held", indicator: "runtime" });
     const [group] = projectGroupView(
       layoutActiveGroups(rows, false),
       new Set(["p"]),
       new Set(),
       null,
-      () => 0,
-      new Set(),
+      status({
+        childrenByParent: new Map([["held", [failedChild, askingChild, workingChild]]]),
+        heldUnreadIds: new Set(["held"]),
+      }),
     );
-    expect(group).toMatchObject({ alerts: [{ kind: "failed", count: 1 }] });
+    expect(group).toMatchObject({
+      alerts: [
+        { kind: "failed", count: 2 },
+        { kind: "needs-you", count: 2 },
+        { kind: "done", count: 1 },
+        { kind: "working", count: 2 },
+      ],
+    });
   });
 });
