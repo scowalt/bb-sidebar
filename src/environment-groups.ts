@@ -105,9 +105,9 @@ export type HiddenThreadStatus = {
 };
 
 /**
- * Each hidden thread counts once, by its most urgent kind: a hidden row as
- * its row reads (its news, else its work), a thread under one as the
- * parent's child badge counts it. Leftover work never adds "working" to a
+ * Each hidden thread counts once, by its most urgent kind: a hidden row by
+ * its news, else its work, and a thread under one as the parent's child
+ * badge counts it. Leftover work never adds "working" to a
  * thread that failed, asks for you or has unread news.
  */
 function hiddenAlerts(

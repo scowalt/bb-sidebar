@@ -14,7 +14,7 @@ import {
   activeRepresentativeThreadId,
 } from "./inbox-layout";
 import { layoutActiveGroups, projectGroupView, type HiddenThreadStatus } from "./environment-groups";
-import { isThreadWorkingForDisplay } from "./working-tree";
+import { heldUnreadThreadIds, isThreadWorkingForDisplay } from "./working-tree";
 
 describe("layoutActiveThreadsByProject", () => {
   it("groups repeated projects at their first slot while preserving member order", () => {
@@ -276,17 +276,20 @@ describe("projectGroupView alerts", () => {
       thread({ id: "read-failure", projectId: "p", status: "error", activity: command }),
     ];
     const failedChild = thread({ id: "c1", parentThreadId: "held", status: "error", activity: command });
-    const askingChild = thread({ id: "c2", parentThreadId: "held", hasPendingInteraction: true });
+    const askingChild = thread({ id: "c2", parentThreadId: "read-failure", hasPendingInteraction: true });
     const workingChild = thread({ id: "c3", parentThreadId: "held", indicator: "runtime" });
+    const childrenByParent = new Map([
+      ["held", [failedChild, workingChild]],
+      ["read-failure", [askingChild]],
+    ]);
+    const heldUnreadIds = heldUnreadThreadIds(rows, childrenByParent, status().isWorking);
+    expect([...heldUnreadIds]).toEqual(["held"]);
     const [group] = projectGroupView(
       layoutActiveGroups(rows, false),
       new Set(["p"]),
       new Set(),
       null,
-      status({
-        childrenByParent: new Map([["held", [failedChild, askingChild, workingChild]]]),
-        heldUnreadIds: new Set(["held"]),
-      }),
+      status({ childrenByParent, heldUnreadIds }),
     );
     expect(group).toMatchObject({
       alerts: [
