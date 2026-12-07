@@ -7,6 +7,7 @@ import {
   SETTLED_NOTHING,
   defaultSidebarSettings,
   thread,
+  listedChild,
   toastMocks,
   loadInboxApp,
   rowLinks,
@@ -289,9 +290,15 @@ describe("parking threads", () => {
     expect(isCompact("Done parent")).toBe(false);
   });
 
-  it("counts live descendants despite unread success and keeps requests for input in Active", () => {
+  it("counts a finished child's live work and keeps requests for input in Active", () => {
     const parent = thread({ id: "parent" });
-    const liveChild = thread({ id: "child", parentThreadId: "parent", indicator: "unread-success", status: "active" });
+    // bb never marks a child's finished turn unread, so it lists the child's agent.
+    const liveChild = listedChild({
+      id: "child",
+      isUnread: true,
+      activity: { workflows: 0, backgroundAgents: 1, backgroundCommands: 0, planMode: 0 },
+    });
+    expect(liveChild.indicator).toBe("background-agent");
     expect(isWorkingTree(parent, [liveChild], new Map(), noRowStatus)).toBe(true);
     const askingParent = thread({
       id: "asking",
@@ -366,6 +373,48 @@ describe("parking threads", () => {
       }
     },
   );
+
+  // bb never marks a child's failure unread, so a failed child still reports
+  // the work it left running. The badge counts it as failed; so does the
+  // shelf, which keeps the card full height with the failed row in view.
+  it("keeps a parent off the Working shelf when the only work under it is a failed child's", async () => {
+    const leftover = { workflows: 0, backgroundAgents: 0, backgroundCommands: 1, planMode: 0 };
+    renderReadyInbox({
+      threads: [
+        thread({ id: "command-parent", title: "Command parent" }),
+        listedChild({
+          id: "command-child",
+          parentThreadId: "command-parent",
+          title: "Failed with a command",
+          status: "error",
+          activity: leftover,
+        }),
+        thread({ id: "plugin-parent", title: "Plugin parent" }),
+        listedChild({ id: "plugin-child", parentThreadId: "plugin-parent", title: "Failed in CI", status: "error" }),
+      ],
+      sidebarRowStatuses: { "plugin-child": { icon: "Loading", label: "Waiting for CI", tone: "running" } },
+      rpc: {
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          inactiveThreadsEnabled: false,
+          workingShelf: true,
+          threadDisplay: "compact-working",
+          compactWorkingThreads: true,
+        }),
+      },
+    });
+    await screen.findByRole("link", { name: "Command parent" });
+    const active = screen.getByRole("region", { name: "Active" });
+    await waitFor(() =>
+      expect(rowLinks(active).map((link) => link.getAttribute("aria-label"))).toEqual([
+        "Command parent",
+        "Plugin parent",
+      ]),
+    );
+    expect(screen.queryByRole("region", { name: "Working" })).toBeNull();
+    const childList = within(active).getAllByRole("list", { name: "Child threads" });
+    expect(childList.map((list) => within(list).getAllByText("Failed").length)).toEqual([1, 1]);
+  });
 
   it.each([true, false])("docks the shelves after Active to the bottom when enabled (%s)", async (dockShelves) => {
     renderReadyInbox({
