@@ -10,6 +10,7 @@
 
 - A parent's child badge turns red with the failure mark when a child thread's turn fails. bb never marks a child thread's failure unread, so the badge used to stay grey and show only the child's icon. The failed child also stays in view under a collapsed parent when **Show children that need attention** is on (the default), as other children with a status do.
 - A child thread whose turn failed reads **Failed** in its row and its hover card, as a top-level thread's failure does, until its next turn. It used to show only its age.
+- A parent whose only running work is a failed child's, such as a background command that child left running, stays in Active at full height with the failed child in view. It used to move to the Working shelf, or fold into one line under **Compact working threads**, with the failure hidden behind its badge.
 
 ## [0.3.22] - 2026-12-05
 

@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { renderSlot } from "./test-slot";
-import { inbox, thread, listProps, loadInboxApp } from "./test-inbox";
+import { inbox, thread, listProps, listedChild, loadInboxApp } from "./test-inbox";
 
 vi.mock("sonner", async () => (await import("./test-inbox")).sonnerMock());
 
@@ -25,7 +25,7 @@ describe("children of shelved threads", () => {
           thread({ id: "quiet", title: "Quiet child", parentThreadId: "parent" }),
           // Failed, but a shelved row stays one line until expanded. A child
           // that asks for input is the exception: it brings the parent back.
-          thread({ id: "failed", title: "Failed child", parentThreadId: "parent", indicator: "unread-error" }),
+          listedChild({ id: "failed", title: "Failed child", status: "error" }),
           thread({ id: "lonely", title: "No children" }),
         ],
         projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],

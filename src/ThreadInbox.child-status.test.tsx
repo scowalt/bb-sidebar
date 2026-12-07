@@ -335,12 +335,11 @@ describe("ThreadInbox", () => {
         parentThreadId: "parent",
         indicator: "runtime",
       }),
-      thread({
+      listedChild({
         id: "failed-grandchild",
         title: "Failed grandchild",
         parentThreadId: "child",
-        indicator: "unread-error",
-        indicatorLabel: "Unread thread failed",
+        status: "error",
       }),
       thread({
         id: "asking-grandchild",

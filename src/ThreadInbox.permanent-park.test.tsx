@@ -94,7 +94,7 @@ describe("Park permanently", () => {
   });
 
   it.each<[string, string, Partial<PluginSidebarThread>]>([
-    ["failed turn", "Active", { status: "error", indicator: "unread-error", isUnread: true }],
+    ["failed turn", "Active", { status: "error", isUnread: true }],
     ["failed queued send", "Active", { queuedWork: "failed", indicator: "queued-failed" }],
     [
       "running, unread turn",
