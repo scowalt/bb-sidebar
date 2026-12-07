@@ -2,20 +2,27 @@ import type { PluginSidebarThread, PluginSidebarThreadIndicator } from "@get-bb/
 import { hasFailed } from "./lifecycle";
 
 /**
+ * What a thread has to tell you, most urgent first: a failure, a raised hand,
+ * finished work you have not read, or live work. Project and environment
+ * groups count their hidden threads by it.
+ */
+export type StatusKind = "failed" | "needs-you" | "done" | "working";
+
+/**
  * What a parent card says about its subtree when the list is collapsed.
  *
  * One kind per thread, most urgent first: a failure beats a raised hand,
- * which beats finished work you have not read, which beats live work. The
- * same order picks the glyph the badge draws when children disagree.
+ * which beats live work. The same order picks the glyph the badge draws when
+ * children disagree. A child is never "done": bb marks a finished turn as
+ * news for top-level threads only, since a child's result goes to its parent.
  */
-export type ChildStatusKind = "failed" | "needs-you" | "done" | "working";
+export type ChildStatusKind = Exclude<StatusKind, "done">;
 
-const CHILD_STATUS_KINDS: readonly ChildStatusKind[] = ["failed", "needs-you", "done", "working"];
+const CHILD_STATUS_KINDS: readonly ChildStatusKind[] = ["failed", "needs-you", "working"];
 
 interface ChildStatusSummary {
   failed: number;
   needsYou: number;
-  done: number;
   working: number;
   /** The most urgent kind present, or null when every child is idle and read. */
   dominant: ChildStatusKind | null;
@@ -66,7 +73,7 @@ export function unhandledIndicator(indicator: never): PluginSidebarThreadIndicat
  */
 export type ThreadWorking = (thread: PluginSidebarThread) => boolean;
 
-export function threadNewsKind(thread: PluginSidebarThread): Exclude<ChildStatusKind, "working"> | null {
+export function threadNewsKind(thread: PluginSidebarThread): Exclude<StatusKind, "working"> | null {
   if (threadFailed(thread)) return "failed";
   if (threadAsksForInput(thread)) return "needs-you";
   if (thread.indicator === "unread-success") return "done";
@@ -80,7 +87,9 @@ export function threadNewsKind(thread: PluginSidebarThread): Exclude<ChildStatus
  */
 export function childStatusKind(thread: PluginSidebarThread, isWorking: ThreadWorking): ChildStatusKind | null {
   if (hasFailed(thread)) return "failed";
-  return threadNewsKind(thread) ?? (isWorking(thread) ? "working" : null);
+  const news = threadNewsKind(thread);
+  if (news !== null && news !== "done") return news;
+  return isWorking(thread) ? "working" : null;
 }
 
 export function childStatusSummary(
@@ -90,7 +99,6 @@ export function childStatusSummary(
   const summary: ChildStatusSummary = {
     failed: 0,
     needsYou: 0,
-    done: 0,
     working: 0,
     dominant: null,
   };
@@ -102,9 +110,6 @@ export function childStatusSummary(
         break;
       case "needs-you":
         summary.needsYou += 1;
-        break;
-      case "done":
-        summary.done += 1;
         break;
       case "working":
         summary.working += 1;
@@ -123,8 +128,6 @@ function childStatusCount(summary: ChildStatusSummary, kind: ChildStatusKind): n
       return summary.failed;
     case "needs-you":
       return summary.needsYou;
-    case "done":
-      return summary.done;
     case "working":
       return summary.working;
   }
@@ -138,13 +141,12 @@ export function childStatusPhrase(summary: ChildStatusSummary): string {
   const parts: string[] = [];
   if (summary.failed > 0) parts.push(`${summary.failed} failed`);
   if (summary.needsYou > 0) parts.push(`${summary.needsYou} need you`);
-  if (summary.done > 0) parts.push(`${summary.done} done`);
   if (summary.working > 0) parts.push(`${summary.working} working`);
   return parts.length > 0 ? `, ${parts.join(", ")}` : "";
 }
 
 /** The indicator whose glyph and tone stand for a kind. */
-export function childStatusIndicator(kind: ChildStatusKind): PluginSidebarThreadIndicator {
+export function childStatusIndicator(kind: StatusKind): PluginSidebarThreadIndicator {
   switch (kind) {
     case "failed":
       return "unread-error";
