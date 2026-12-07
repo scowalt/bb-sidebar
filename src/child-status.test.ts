@@ -7,21 +7,36 @@ import {
   childSubtree,
   threadsWithAskingDescendants,
 } from "./child-status";
+import { resolveThreadStatus } from "./bb-sdk";
 import { sidebarThread as thread } from "./test-fixtures";
 import { isThreadWorkingForDisplay } from "./working-tree";
 
 const working = (candidate: PluginSidebarThread) => isThreadWorkingForDisplay(candidate, null);
 const kind = (candidate: PluginSidebarThread) => childStatusKind(candidate, working);
 
+/** A child that finished a turn you have not read, as bb lists it. */
+function finishedUnreadChild(id = "finished"): PluginSidebarThread {
+  const child = thread({ id, parentThreadId: "parent", status: "idle", isUnread: true });
+  const { indicator, label } = resolveThreadStatus({
+    thread: child,
+    hiddenThreads: [],
+    hasUnsubmittedDraft: false,
+    rowStatus: null,
+  });
+  return { ...child, indicator, indicatorLabel: label };
+}
+
 describe("childStatusKind", () => {
-  it("ranks failure over a raised hand over done over working", () => {
+  it("ranks failure over a raised hand over working", () => {
     expect(kind(thread({ indicator: "unread-error", hasPendingInteraction: true }))).toBe("failed");
     expect(kind(thread({ queuedWork: "failed", hasPendingInteraction: true }))).toBe("failed");
     // A child's failed turn: bb gives children no unread indicator.
     expect(kind(thread({ parentThreadId: "parent", status: "error", hasPendingInteraction: true }))).toBe("failed");
     expect(kind(thread({ hasPendingInteraction: true }))).toBe("needs-you");
     expect(kind(thread({ indicator: "waiting-for-input" }))).toBe("needs-you");
-    expect(kind(thread({ indicator: "unread-success" }))).toBe("done");
+    // bb marks a finished turn as news for top-level threads only.
+    expect(finishedUnreadChild().indicator).toBe("none");
+    expect(kind(finishedUnreadChild())).toBeNull();
     expect(
       kind(
         thread({
@@ -41,7 +56,7 @@ describe("childStatusSummary", () => {
       [
         thread({ id: "a", indicator: "runtime" }),
         thread({ id: "b", indicator: "runtime", isArchived: true }),
-        thread({ id: "c", indicator: "unread-success" }),
+        finishedUnreadChild("c"),
         thread({ id: "d", hasPendingInteraction: true }),
         thread({ id: "e" }),
       ],
@@ -50,11 +65,10 @@ describe("childStatusSummary", () => {
     expect(summary).toEqual({
       failed: 0,
       needsYou: 1,
-      done: 1,
       working: 1,
       dominant: "needs-you",
     });
-    expect(childStatusPhrase(summary)).toBe(", 1 need you, 1 done, 1 working");
+    expect(childStatusPhrase(summary)).toBe(", 1 need you, 1 working");
   });
 
   it("has no dominant kind and an empty phrase for idle children", () => {
@@ -79,7 +93,6 @@ describe("full child subtree", () => {
   it.each([
     ["waiting-for-input", "needs-you"],
     ["unread-error", "failed"],
-    ["unread-success", "done"],
     ["runtime", "working"],
   ] as const)("rolls up fourth-level %s", (indicator, dominant) => {
     const c = thread({ id: "c" });
