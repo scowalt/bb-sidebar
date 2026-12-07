@@ -229,4 +229,32 @@ describe("another plugin's running status blocks shelving from the sidebar", () 
     fireEvent.click(within(await menuFor(screen.getByText("Parent work"))).getByText("Park thread"));
     await waitFor(() => expect(park).toHaveBeenCalledWith({ threadId: "parent" }));
   });
+
+  it("counts each thread a collapsed project hides once, failed before its leftover work", () => {
+    window.localStorage.setItem("bb-sidebar:active-sort:v1", "project");
+    window.localStorage.setItem("bb-sidebar:project-collapse:v1", JSON.stringify(["proj_1"]));
+    const command = { workflows: 0, backgroundAgents: 0, backgroundCommands: 1, planMode: 0 };
+    renderInbox(
+      [
+        thread({
+          id: "unread-failure",
+          status: "error",
+          isUnread: true,
+          indicator: "unread-error",
+          activity: command,
+        }),
+        thread({ id: "orphan", parentThreadId: "archived", status: "error" }),
+        thread({ id: "parent" }),
+        thread({ id: "failed-child", parentThreadId: "parent", status: "error", activity: command }),
+        thread({ id: "asking-child", parentThreadId: "parent", hasPendingInteraction: true }),
+        // bb drops a read failure's red, so its row reads its work.
+        thread({ id: "read-failure", status: "error", indicator: "background-command", activity: command }),
+      ],
+      { rowStatuses: { orphan: ci } },
+    );
+
+    expect(
+      screen.getByRole("button", { name: "bb (4), 3 failed, 1 need you, 1 working", expanded: false }),
+    ).toBeDefined();
+  });
 });

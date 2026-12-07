@@ -12,6 +12,7 @@
 - A child thread whose turn failed reads **Failed** in its row and its hover card, as a top-level thread's failure does, until its next turn. It used to show only its age.
 - A parent whose only running work is a failed child's, such as a background command that child left running, stays in Active at full height with the failed child in view. It used to move to the Working shelf, or fold into one line under **Compact working threads**, with the failure hidden behind its badge.
 - A thread listed on its own because its parent is archived or out of the project scope stays in Active at full height when its turn fails with work still running, such as a background command it left behind. Its row already read **Failed**, but it moved to the Working shelf, or folded into one line under **Compact working threads**. A collapsed project or environment group also counts it as failed.
+- A collapsed project or environment group counts each thread it hides once, by its most urgent status. A thread whose turn failed, that asks for you, or that has an unread result no longer also counts as working while it still has work running, such as a background command. A thread under a hidden row counts as that row's child badge counts it, so a failed child counts as failed and a child asking for you as needing you, not as working.
 
 ## [0.3.22] - 2026-12-05
 
