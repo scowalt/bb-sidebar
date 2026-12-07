@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
 import type { ThreadRecoveryState } from "./contract";
-import { renderReadyInbox, defaultSidebarSettings, loadInboxApp, thread } from "./test-inbox";
+import { renderReadyInbox, defaultSidebarSettings, listedChild, loadInboxApp, thread } from "./test-inbox";
 
 await loadInboxApp();
 const now = Date.parse("2026-10-26T19:49:00Z");
@@ -28,14 +28,15 @@ async function mount(
   recovery: ThreadRecoveryState | null,
   { child = false }: { child?: boolean } = {},
 ) {
-  const failed = thread({
+  const fields = {
     id: "failed",
     title: "Flaky provider",
     displayTitle: "Flaky provider",
     isUnread: true,
-    parentThreadId: child ? "parent" : null,
     ...overrides,
-  });
+  };
+  // bb never marks a child unread, so its resolver lists a child's failure by its other fields.
+  const failed = child ? listedChild(fields) : thread(fields);
   const slot = renderReadyInbox({
     threads: child ? [thread({ id: "parent", title: "Parent work" }), failed] : [failed],
     rpc: {

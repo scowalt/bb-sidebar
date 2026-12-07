@@ -107,3 +107,75 @@ test("a child's failed turn reads Failed in its row until its next turn", async 
     await cli(["thread", "delete", parent.id, "--yes"]);
   }
 });
+
+test("a parent whose child failed stays off Working while the child's command runs", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await reset(request);
+  await rpc(request, "updateSidebarSettings", {
+    ...fixture.defaultSettings,
+    workingShelf: true,
+    threadDisplay: "compact-working",
+    compactWorkingThreads: true,
+  });
+  await open(page);
+  const parent = await seed("Parent of a subagent that left a command");
+  let childId;
+  const tasks = async () => (await cli(["thread", "background-tasks", "list", childId])).backgroundTasks;
+  try {
+    // The scratch model starts a long command, then fails the turn around it.
+    const child = await cli([
+      "thread",
+      "spawn",
+      "--project",
+      fixture.projectId,
+      "--title",
+      "Subagent with a leftover command",
+      "--prompt",
+      "LEAVE_COMMAND_FIXTURE_TURN",
+      "--provider",
+      "codex",
+      "--model",
+      "gpt-5",
+      "--environment",
+      join(fixture.env.BB_DATA_DIR, "repo"),
+      "--parent-thread",
+      parent.id,
+    ]);
+    childId = child.id ?? child.thread?.id;
+    await cli(["thread", "wait", childId, "--status", "error", "--timeout", "25s"]);
+    await expect.poll(async () => (await tasks()).length).toBe(1);
+    const parentLink = page.getByRole("link", { name: parent.title, exact: true });
+    // Both builds show the failure on the parent's badge, wherever its card is.
+    await expect(page.getByRole("button", { name: /^1 child thread, 1 failed/ })).toBeVisible();
+    const sidebar = page.locator("[data-bb-sidebar-root]");
+    await sidebar.screenshot({ path: testInfo.outputPath("failed-child-leftover-command.png") });
+
+    // The badge says failed, so the parent's card stays in Active at full height.
+    const row = shelf(page, "Active").getByRole("listitem").filter({ has: parentLink });
+    await expect(row.getByRole("button", { name: /^1 child thread, 1 failed/ })).toBeVisible();
+    await expect(shelf(page, "Working")).toHaveCount(0);
+    const childRow = row
+      .getByRole("list", { name: "Child threads", exact: true })
+      .locator("[data-child-thread-row]")
+      .filter({ hasText: "Subagent with a leftover command" });
+    await expect(childRow.getByText("Failed", { exact: true })).toBeVisible();
+  } finally {
+    try {
+      if (childId) {
+        // Stopping the thread leaves the command running; stop it first.
+        for (const task of await tasks()) await cli(["thread", "background-tasks", "stop", task.itemId, childId]);
+        await expect.poll(async () => (await tasks()).length).toBe(0);
+      }
+    } finally {
+      if (childId) {
+        await cli(["thread", "stop", childId]);
+        await cli(["thread", "delete", childId, "--yes"]);
+      }
+      await cli(["thread", "delete", parent.id, "--yes"]);
+      await rpc(request, "updateSidebarSettings", fixture.defaultSettings);
+    }
+  }
+});

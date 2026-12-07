@@ -83,6 +83,9 @@ with Codex and the scratch checkout. The launcher and per-test seeds wait for
 holds its response stream open on loopback until the turn is cancelled.
 A thread whose messages name `FAIL_FIXTURE_TURN` gets a request error instead,
 so its turn fails, until a later message names `RECOVER_FIXTURE_TURN`.
+`LEAVE_COMMAND_FIXTURE_TURN` first has Codex start a command that waits up to
+60 s while the scratch repository exists, then fails the turn, so the thread
+fails with that command running in the background.
 Each must reach `idle`, have an environment, have no queued messages, and have
 no item/output/tool events or provider errors. Metadata warnings, account
 announcements, and rate-limit updates are allowed.

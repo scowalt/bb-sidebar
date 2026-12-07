@@ -92,11 +92,11 @@ describe("ThreadInbox", () => {
         title: "Quiet child",
         parentThreadId: "parent",
       }),
-      thread({
+      listedChild({
         id: "failed-grandchild",
         title: "Failed grandchild",
         parentThreadId: "quiet",
-        indicator: "unread-error",
+        status: "error",
       }),
     ]);
 
@@ -180,11 +180,11 @@ describe("ThreadInbox", () => {
   it("keeps every child with a status visible while collapsed, and folds read ones", () => {
     render([
       thread({ id: "parent", title: "Parent" }),
-      thread({
+      listedChild({
         id: "failed",
         title: "Failed child",
         parentThreadId: "parent",
-        indicator: "unread-error",
+        status: "error",
       }),
       thread({
         id: "waiting",
@@ -203,11 +203,11 @@ describe("ThreadInbox", () => {
       thread({ id: "idle", title: "Idle child", parentThreadId: "parent" }),
       // An idle child stays as the path to a grandchild that has news.
       thread({ id: "carrier", title: "Carrier child", parentThreadId: "parent" }),
-      thread({
+      listedChild({
         id: "failed-grandchild",
         title: "Failed grandchild",
         parentThreadId: "carrier",
-        indicator: "unread-error",
+        status: "error",
       }),
     ]);
 
