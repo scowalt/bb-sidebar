@@ -108,6 +108,78 @@ test("a child's failed turn reads Failed in its row until its next turn", async 
   }
 });
 
+test("an orphan whose turn failed stays off Working while its command runs", async ({ page, request }, testInfo) => {
+  test.setTimeout(120_000);
+  await reset(request);
+  await rpc(request, "updateSidebarSettings", {
+    ...fixture.defaultSettings,
+    workingShelf: true,
+    threadDisplay: "compact-working",
+    compactWorkingThreads: true,
+  });
+  await open(page);
+  const parent = await seed("Archived parent of an orphan");
+  let orphanId;
+  const tasks = async () => (await cli(["thread", "background-tasks", "list", orphanId])).backgroundTasks;
+  try {
+    // A first failed turn makes it a child; archiving the parent archives the
+    // tree, and bringing back only the child leaves it under an archived
+    // parent, a row of its own in the sidebar.
+    const orphan = await cli([
+      "thread",
+      "spawn",
+      "--project",
+      fixture.projectId,
+      "--title",
+      "Orphan with a leftover command",
+      "--prompt",
+      "FAIL_FIXTURE_TURN",
+      "--provider",
+      "codex",
+      "--model",
+      "gpt-5",
+      "--environment",
+      join(fixture.env.BB_DATA_DIR, "repo"),
+      "--parent-thread",
+      parent.id,
+    ]);
+    orphanId = orphan.id ?? orphan.thread?.id;
+    await cli(["thread", "wait", orphanId, "--status", "error", "--timeout", "25s"]);
+    await cli(["thread", "archive", parent.id]);
+    await cli(["thread", "unarchive", orphanId]);
+    // The scratch model starts a long command, then fails the turn around it.
+    await cli(["thread", "tell", orphanId, "LEAVE_COMMAND_FIXTURE_TURN"]);
+    await expect.poll(async () => (await tasks()).length).toBe(1);
+    await cli(["thread", "wait", orphanId, "--status", "error", "--timeout", "25s"]);
+    expect((await cli(["thread", "get", orphanId])).thread.parentThreadId).toBe(parent.id);
+    expect((await cli(["thread", "get", parent.id])).thread.archivedAt).toBeTruthy();
+    const orphanLink = page.getByRole("link", { name: "Orphan with a leftover command", exact: true });
+    await expect(orphanLink).toBeVisible();
+    await page.locator("[data-bb-sidebar-root]").screenshot({ path: testInfo.outputPath("failed-orphan-command.png") });
+
+    // Its row reads Failed, so it stays in Active at full height.
+    const row = shelf(page, "Active").locator("[data-parent-card]").filter({ has: orphanLink });
+    await expect(row.getByText("Failed", { exact: true })).toBeVisible();
+    await expect(row).not.toHaveClass(/\bh-8\b/);
+    await expect(shelf(page, "Working")).toHaveCount(0);
+  } finally {
+    try {
+      if (orphanId) {
+        // Stopping the thread leaves the command running; stop it first.
+        for (const task of await tasks()) await cli(["thread", "background-tasks", "stop", task.itemId, orphanId]);
+        await expect.poll(async () => (await tasks()).length).toBe(0);
+      }
+    } finally {
+      if (orphanId) {
+        await cli(["thread", "stop", orphanId]);
+        await cli(["thread", "delete", orphanId, "--yes"]);
+      }
+      await cli(["thread", "delete", parent.id, "--yes"]);
+      await rpc(request, "updateSidebarSettings", fixture.defaultSettings);
+    }
+  }
+});
+
 test("a parent whose child failed stays off Working while the child's command runs", async ({
   page,
   request,

@@ -258,4 +258,19 @@ describe("projectGroupView alerts", () => {
     });
     expect(view([])[0]).toMatchObject({ alerts: [] });
   });
+  it("counts a hidden orphan's failed turn, which bb never marks unread, but not a read top-level failure", () => {
+    const rows = [
+      thread({ id: "orphan", projectId: "p", parentThreadId: "archived", status: "error" }),
+      thread({ id: "read-failure", projectId: "p", status: "error" }),
+    ];
+    const [group] = projectGroupView(
+      layoutActiveGroups(rows, false),
+      new Set(["p"]),
+      new Set(),
+      null,
+      () => 0,
+      new Set(),
+    );
+    expect(group).toMatchObject({ alerts: [{ kind: "failed", count: 1 }] });
+  });
 });

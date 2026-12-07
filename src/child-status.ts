@@ -181,9 +181,14 @@ export function threadAsksForInput(thread: PluginSidebarThread): boolean {
   return thread.hasPendingInteraction || thread.indicator === "waiting-for-input";
 }
 
-/** Whether a thread's last turn or its queued work failed. */
+/**
+ * Whether a thread's row reads Failed: its last turn or its queued work
+ * failed. bb marks a failure unread only on a top-level thread, so a child,
+ * including an orphan shown as its own row, counts by its status until its
+ * next turn. A read top-level failure counts no longer, as in bb.
+ */
 function threadFailed(thread: PluginSidebarThread): boolean {
-  return thread.indicator === "unread-error" || thread.queuedWork === "failed";
+  return thread.indicator === "unread-error" || thread.queuedWork === "failed" || isFailedChild(thread);
 }
 
 /** Whether a thread asks for the user or failed: the user's cue, never "working". */
