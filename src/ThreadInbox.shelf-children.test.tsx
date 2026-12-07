@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { renderReadyInbox, thread, loadInboxApp } from "./test-inbox";
+import { renderReadyInbox, thread, listedChild, loadInboxApp } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -19,7 +19,7 @@ describe("children of shelved threads", () => {
         thread({ id: "quiet", title: "Quiet child", parentThreadId: "parent" }),
         // Failed, but a shelved row stays one line until expanded. A child
         // that asks for input is the exception: it brings the parent back.
-        thread({ id: "failed", title: "Failed child", parentThreadId: "parent", indicator: "unread-error" }),
+        listedChild({ id: "failed", title: "Failed child", status: "error" }),
         thread({ id: "lonely", title: "No children" }),
       ],
       rpc: {
