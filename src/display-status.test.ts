@@ -20,8 +20,9 @@ import { isThreadWorkingForDisplay, isWorkingTree } from "./working-tree";
  * running status starts to. A child's failed turn also counts as failed,
  * on the parent's badge and in its own row, since bb's resolver never marks a
  * child unread, and its leftover work (a background command, another
- * plugin's running status) no longer keeps its parent working. Anything else
- * fails the test.
+ * plugin's running status) no longer keeps its parent working, nor the
+ * child itself where it is a row of its own (an orphan, its parent archived
+ * or out of scope). Anything else fails the test.
  */
 
 const CHILD_FAILURE = "a child's failed turn, which bb never marks unread-error";
@@ -217,6 +218,8 @@ function reason(
   if (after === "failed" && isFailedChild(thread)) return CHILD_FAILURE;
   if (check === IDLE_PARENT && before === true && after === false && isFailedChild(thread))
     return `${CHILD_FAILURE}: its leftover work no longer keeps its parent working`;
+  if (check === "display working" && before === true && after === false && isFailedChild(thread))
+    return `${CHILD_FAILURE}: an orphan's row reads Failed, so its leftover work no longer keeps it working`;
   if (rowStatus === "running" && (before === false || before === null) && (after === true || after === "working"))
     return "D2: another plugin's running status counts as working";
   if (
@@ -322,7 +325,8 @@ describe("display status against the rules before bb's resolver", () => {
       'emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | "needs-you" -> "failed"': 320,
       'emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | "working" -> "failed"': 300,
       'emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | null -> "failed"': 20,
-      "emitted | display working (child) | D2: another plugin's running status counts as working | false -> true": 8,
+      "emitted | display working (child) | D2: another plugin's running status counts as working | false -> true": 4,
+      "emitted | display working (child) | a child's failed turn, which bb never marks unread-error: an orphan's row reads Failed, so its leftover work no longer keeps it working | true -> false": 300,
       "emitted | display working (child) | D2: runtimeStatus pending no longer counts as working | true -> false": 16,
       "emitted | display working (child) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 16,
       "emitted | display working (top-level) | D2: another plugin's running status counts as working | false -> true": 6,
@@ -391,7 +395,8 @@ describe("display status against the rules before bb's resolver", () => {
       'never emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | "needs-you" -> "failed"': 2240,
       'never emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | "working" -> "failed"': 2180,
       'never emitted | child status kind (child) | a child\'s failed turn, which bb never marks unread-error | null -> "failed"': 60,
-      "never emitted | display working (child) | D2: another plugin's running status counts as working | false -> true": 24,
+      "never emitted | display working (child) | D2: another plugin's running status counts as working | false -> true": 12,
+      "never emitted | display working (child) | a child's failed turn, which bb never marks unread-error: an orphan's row reads Failed, so its leftover work no longer keeps it working | true -> false": 2180,
       "never emitted | display working (child) | D2: runtimeStatus pending no longer counts as working | true -> false": 48,
       "never emitted | display working (child) | D2: runtimeStatus waiting-for-host no longer counts as working | true -> false": 48,
       "never emitted | display working (child) | an in-flight status over runtimeStatus error, which bb never emits | true -> false": 64,

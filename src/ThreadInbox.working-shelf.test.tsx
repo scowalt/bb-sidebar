@@ -471,6 +471,67 @@ describe("parking threads", () => {
     expect(childList.map((list) => within(list).getAllByText("Failed").length)).toEqual([1, 1]);
   });
 
+  // An orphan (its parent archived or out of scope) is a row of its own, but
+  // bb still treats it as a child and never marks its failure unread. Its row
+  // reads Failed, so the shelf and the compact row treat it as failed too.
+  // A read top-level failure keeps bb's indicator, so its work still counts.
+  it("keeps an orphan whose turn failed off the Working shelf while its work runs", async () => {
+    const leftover = { workflows: 0, backgroundAgents: 0, backgroundCommands: 1, planMode: 0 };
+    renderSlot(inbox, listProps, {
+      sidebarThreads: {
+        status: "ready",
+        threads: [
+          listedChild({
+            id: "command-orphan",
+            parentThreadId: "archived-parent",
+            title: "Orphan with a command",
+            status: "error",
+            activity: leftover,
+          }),
+          listedChild({
+            id: "plugin-orphan",
+            parentThreadId: "archived-parent",
+            title: "Orphan in CI",
+            status: "error",
+          }),
+          listedChild({
+            id: "read-failure",
+            parentThreadId: null,
+            title: "Read failure with a command",
+            status: "error",
+            activity: leftover,
+          }),
+        ],
+        projects: [{ id: "proj_1", name: "bb", isPersonal: false, href: "", settingsHref: "" }],
+      },
+      sidebarRowStatuses: { "plugin-orphan": { icon: "Loading", label: "Waiting for CI", tone: "running" } },
+      rpc: {
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          inactiveThreadsEnabled: false,
+          workingShelf: true,
+          threadDisplay: "compact-working",
+          compactWorkingThreads: true,
+        }),
+        listLifecycle: () => ({ rows: [] }),
+      },
+    });
+    const working = await screen.findByRole("region", { name: "Working" });
+    await waitFor(() =>
+      expect(rowLinks(working).map((link) => link.getAttribute("aria-label"))).toEqual(["Read failure with a command"]),
+    );
+    const active = screen.getByRole("region", { name: "Active" });
+    expect(rowLinks(active).map((link) => link.getAttribute("aria-label"))).toEqual([
+      "Orphan with a command",
+      "Orphan in CI",
+    ]);
+    const isCompact = (title: string) =>
+      screen.getByRole("link", { name: title }).closest("[data-parent-card]")!.classList.contains("h-8");
+    expect(isCompact("Orphan with a command")).toBe(false);
+    expect(isCompact("Orphan in CI")).toBe(false);
+    expect(within(active).getAllByText("Failed")).toHaveLength(2);
+  });
+
   it.each([true, false])("docks the shelves after Active to the bottom when enabled (%s)", async (dockShelves) => {
     renderSlot(inbox, listProps, {
       sidebarThreads: {
