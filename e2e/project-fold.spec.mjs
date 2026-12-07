@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { join } from "node:path";
 import { seed, seededTest as test } from "./seeds.mjs";
 import { cli, fixture, open, reset, rpc, shelf } from "./helpers.mjs";
 
@@ -74,5 +75,78 @@ test("folding a project keeps its heading still and the next project clear of it
       return { drift, overlap, expanded: button.getAttribute("aria-expanded") };
     }, expanded);
     expect(sample).toEqual({ drift: 0, overlap: 0, expanded: String(expanded) });
+  }
+});
+
+test("a collapsed project counts a failed turn with a leftover command as failed, not working", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await reset(request);
+  await open(page);
+  await page.getByRole("button", { name: "Sort active threads: Manual order" }).click();
+  await page.getByRole("dialog").getByText("Project", { exact: true }).click();
+  await page.keyboard.press("Escape");
+  const group = shelf(page, "Active").getByRole("region", { name: "Sidebar smoke project" });
+  const heading = group.getByRole("button", { name: /^Sidebar smoke \(/ });
+  const parent = await seed("Parent of a subagent that left a command");
+  const spawned = [];
+  const tasks = async (id) => (await cli(["thread", "background-tasks", "list", id])).backgroundTasks;
+  // The scratch model starts a long command, then fails the turn around it.
+  const spawnLeavingCommand = async (title, parentId) => {
+    const args = ["--project", fixture.projectId, "--title", title, "--prompt", "LEAVE_COMMAND_FIXTURE_TURN"];
+    const thread = await cli([
+      "thread",
+      "spawn",
+      ...args,
+      "--provider",
+      "codex",
+      "--model",
+      "gpt-5",
+      "--environment",
+      join(fixture.env.BB_DATA_DIR, "repo"),
+      // Keep the parent idle: a turn of its own would count as working.
+      ...(parentId ? ["--parent-thread", parentId, "--parent-notifications", "off"] : []),
+    ]);
+    const id = thread.id ?? thread.thread?.id;
+    spawned.push(id);
+    return id;
+  };
+  try {
+    const ids = [
+      await spawnLeavingCommand("Top-level turn that left a command"),
+      await spawnLeavingCommand("Subagent with a leftover command", parent.id),
+    ];
+    for (const id of ids) {
+      await cli(["thread", "wait", id, "--status", "error", "--timeout", "25s"]);
+      await expect.poll(async () => (await tasks(id)).length).toBe(1);
+    }
+    await heading.click();
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    // The last count each build settles on: before, the top-level failure
+    // counted twice and the failed child as working.
+    await expect(heading).toHaveAccessibleName(/, (2 failed|1 failed, 2 working)$/);
+    await heading.hover();
+    await page
+      .locator("[data-bb-sidebar-root]")
+      .screenshot({ path: testInfo.outputPath("collapsed-failed-command.png") });
+
+    await expect(heading).toHaveAccessibleName(/, 2 failed$/);
+    await expect(heading.locator('[data-group-alert="working"]')).toHaveCount(0);
+  } finally {
+    try {
+      for (const id of spawned) {
+        // Stopping the thread leaves the command running; stop it first.
+        for (const task of await tasks(id)) await cli(["thread", "background-tasks", "stop", task.itemId, id]);
+        await expect.poll(async () => (await tasks(id)).length).toBe(0);
+      }
+    } finally {
+      for (const id of spawned) {
+        await cli(["thread", "stop", id]);
+        await cli(["thread", "delete", id, "--yes"]);
+      }
+      await cli(["thread", "delete", parent.id, "--yes"]);
+    }
   }
 });
