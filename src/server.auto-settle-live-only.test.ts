@@ -147,6 +147,32 @@ describe("automatic settle leaves settled threads alone", () => {
     await expect(policy.settledIds()).resolves.toEqual(["thr"]);
   });
 
+  it("returns a settled server-run thread on its first pass when its work environment has an open pull request", async () => {
+    const threads = [projectThread({ id: "thr", workEnvironmentIds: ["env_work"], ...quiet })];
+    const policy = await load(threads, () => availablePullRequest("open"));
+    policy.bb.storage
+      .database()
+      .prepare(`INSERT INTO thread_lifecycle (thread_id, settled_at, settled_override) VALUES (?, ?, NULL)`)
+      .run("thr", old + 1_000);
+    await expect(policy.evaluate()).resolves.toEqual({ changedThreadIds: ["thr"] });
+    expect(policy.batches).toEqual([["env_work"]]);
+    await expect(policy.settledIds()).resolves.toEqual([]);
+  });
+
+  it("looks up a settled server-run thread again on later passes until its work environment answers", async () => {
+    let answer: Row = { outcome: "unavailable", message: "host_1 is offline" };
+    const threads = [projectThread({ id: "thr", workEnvironmentIds: ["env_work"], ...quiet })];
+    const policy = await load(threads, () => answer);
+    policy.bb.storage
+      .database()
+      .prepare(`INSERT INTO thread_lifecycle (thread_id, settled_at, settled_override) VALUES (?, ?, NULL)`)
+      .run("thr", old + 1_000);
+    await expect(policy.evaluate()).resolves.toEqual({ changedThreadIds: [] });
+    answer = availablePullRequest("open");
+    await expect(policy.evaluate()).resolves.toEqual({ changedThreadIds: ["thr"] });
+    expect(policy.batches).toEqual([["env_work"], ["env_work"]]);
+  });
+
   describe("keeps the re-check after a rule change until one completes", () => {
     const setup = async (row: (environmentId: string) => Row | Promise<Row> = () => ({ outcome: "absent" })) => {
       const threads = [projectThread({ id: "thr", environmentId: "env_thr", ...quiet })];
