@@ -117,6 +117,85 @@ describe("automatic settle with GitHub PR Status", () => {
     });
   });
 
+  describe("for the environments a thread works in besides its own", () => {
+    const settle = async (
+      threads: ReturnType<typeof projectThread>[],
+      row: Parameters<typeof pullRequestStatus>[0],
+    ) => {
+      const batches: string[][] = [];
+      const { bb, harness } = createFakePluginHost({
+        pluginId: "bb-sidebar",
+        sdk: {
+          projects: { list: async () => projectsWith(threads) },
+          plugins: {
+            callRpc: pullRequestStatus(row, batches),
+            getSettings: legacySettings({ autoSettleInactive: true, autoSettleOnMerge: true }),
+          },
+        },
+      });
+      await plugin(bb);
+      disposers.push(() => harness.lifecycle.dispose());
+      const { changedThreadIds } = (await harness.behavior.callRpc("evaluateAutoSettle", {})) as {
+        changedThreadIds: string[];
+      };
+      return { changedThreadIds: changedThreadIds.sort(), keys: batches.flat().sort() };
+    };
+
+    it.each([
+      ["open", availablePullRequest("open")],
+      ["draft", availablePullRequest("draft")],
+      ["unknown", { outcome: "unavailable" as const, message: "host_1 is offline" }],
+    ])("keeps a quiet server-run thread whose work environment's pull request is %s", async (_, pullRequest) => {
+      const result = await settle(
+        [projectThread({ id: "thr_server", workEnvironmentIds: ["env_work"], ...quiet })],
+        () => pullRequest,
+      );
+      expect(result).toEqual({ changedThreadIds: [], keys: ["env_work"] });
+    });
+
+    it("keeps a quiet thread whose own workspace has no pull request and whose other one has an open one", async () => {
+      const result = await settle(
+        [projectThread({ id: "thr_both", environmentId: "env_own", workEnvironmentIds: ["env_work"], ...quiet })],
+        (id) => (id === "env_work" ? availablePullRequest("open") : noGitRemote()),
+      );
+      expect(result).toEqual({ changedThreadIds: [], keys: ["env_own", "env_work"] });
+    });
+
+    it("keeps a thread with one merged and one open pull request", async () => {
+      const result = await settle(
+        [projectThread({ id: "thr_both", environmentId: "env_own", workEnvironmentIds: ["env_work"] })],
+        (id) => availablePullRequest(id === "env_own" ? "merged" : "open"),
+      );
+      expect(result.changedThreadIds).toEqual([]);
+    });
+
+    it("settles a thread once every pull request it works on is merged", async () => {
+      const result = await settle(
+        [projectThread({ id: "thr_both", environmentId: "env_own", workEnvironmentIds: ["env_work"] })],
+        () => availablePullRequest("merged"),
+      );
+      expect(result).toEqual({ changedThreadIds: ["thr_both"], keys: ["env_own", "env_work"] });
+    });
+
+    it("settles a quiet server-run thread whose work environments have no pull request", async () => {
+      const result = await settle(
+        [projectThread({ id: "thr_server", workEnvironmentIds: ["env_a", "env_b"], ...quiet })],
+        () => ({ outcome: "absent" }),
+      );
+      expect(result).toEqual({ changedThreadIds: ["thr_server"], keys: ["env_a", "env_b"] });
+    });
+
+    it("settles a quiet thread without any environment, also on a bb whose rows have no work environments", async () => {
+      // bb before 0.52 sends no workEnvironmentIds.
+      const { workEnvironmentIds: _, ...older } = projectThread({ id: "thr_older", ...quiet });
+      const result = await settle(
+        [projectThread({ id: "thr_plain", ...quiet }), older as ReturnType<typeof projectThread>],
+        () => availablePullRequest("open"),
+      );
+      expect(result).toEqual({ changedThreadIds: ["thr_older", "thr_plain"], keys: [] });
+    });
+  });
+
   it("reads at most 200 environments per call", async () => {
     const batches: string[][] = [];
     const threads = Array.from({ length: 201 }, (_, index) =>

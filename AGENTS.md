@@ -29,6 +29,9 @@ Only credit people in contributor lists and commit trailers.
 - Daily auto-archive is the sole exception. Keep it off by default and limit
   lookups to due trees. Preserve retries and safeguards for shared workspaces,
   dirty trees, extra folders and unreadable environments. Never add unrelated work.
+- A thread's workspaces are every environment it works in (`threadEnvironmentIds`
+  in `src/thread-environments.ts`). Auto-archive keeps a due tree whose workspace
+  a live thread runs in or links, and auto-settle reads pull requests for each of them.
 - Use `isThreadWorkingForDisplay` with each row’s status for display. Guards and
   shelf placement use shared lifecycle signals. Other plugins’ running statuses
   block Park, Snooze and Settle in the UI only.
