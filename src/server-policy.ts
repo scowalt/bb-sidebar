@@ -10,8 +10,10 @@ import {
   decideAutoSettledThread,
   isAutoSettled,
   parseAutoSettleAfterDays,
+  threadPullRequest,
   type AutoSettlePullRequest,
 } from "./auto-settle";
+import { threadEnvironmentIds } from "./thread-environments";
 import { threadTreeIds } from "./thread-tree";
 import { resolveShelf } from "./lifecycle";
 import { runThreadTasks } from "./thread-tasks";
@@ -200,19 +202,20 @@ export function createServerPolicy(
             ...new Set(
               threads.flatMap((thread) => {
                 const row = lifecycleByThreadId.get(thread.id) ?? null;
-                if (
-                  thread.environmentId === null ||
-                  (!rechecks(thread.id) && isAutoSettled(row)) ||
-                  !autoSettleNeedsPullRequest(row, thread)
-                ) {
+                if ((!rechecks(thread.id) && isAutoSettled(row)) || !autoSettleNeedsPullRequest(row, thread)) {
                   return [];
                 }
-                return [thread.environmentId];
+                return threadEnvironmentIds(thread);
               }),
             ),
           ]
         : [];
       const pullRequests = await loadPullRequests(environmentIds);
+      // Keyed by environment; a thread's is the one outcome of all it works in.
+      const pullRequestOf = (thread: (typeof threads)[number]) =>
+        threadPullRequest(
+          threadEnvironmentIds(thread).map((id) => pullRequests.get(id) ?? { outcome: "unknown" as const }),
+        );
       const now = Date.now();
       const decide = (keepThreadIds: ReadonlySet<string>) => {
         unanswered = new Set();
@@ -228,10 +231,7 @@ export function createServerPolicy(
             const decision = decideAutoSettledThread(row, thread);
             return decision === "keep" ? [] : [{ decision, row, threadId: thread.id }];
           }
-          const pullRequest: AutoSettlePullRequest =
-            thread.environmentId === null || !readsPullRequests
-              ? { outcome: "absent" }
-              : (pullRequests.get(thread.environmentId) ?? { outcome: "unknown" });
+          const pullRequest: AutoSettlePullRequest = readsPullRequests ? pullRequestOf(thread) : { outcome: "absent" };
           const decision = decideAutoSettle({ lifecycle: row, now, pullRequest, settings: policySettings, thread });
           if (decision === "keep" && pullRequest.outcome === "unknown" && isAutoSettled(row)) {
             unanswered.add(thread.id);
@@ -307,10 +307,7 @@ export function createServerPolicy(
               decideAutoSettle({
                 lifecycle: null,
                 now: Date.now(),
-                pullRequest:
-                  thread.environmentId === null
-                    ? { outcome: "absent" }
-                    : (pullRequests.get(thread.environmentId) ?? { outcome: "unknown" }),
+                pullRequest: pullRequestOf(thread),
                 settings: {
                   afterDays: parseAutoSettleAfterDays(current.autoSettleInactive, String(current.autoSettleAfterDays)),
                   onMerge: current.autoSettleOnMerge,

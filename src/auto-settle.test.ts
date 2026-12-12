@@ -5,7 +5,9 @@ import {
   decideAutoSettledThread,
   isAutoSettled,
   parseAutoSettleAfterDays,
+  threadPullRequest,
   type AutoSettleLifecycleState,
+  type AutoSettlePullRequest,
   type AutoSettleThread,
 } from "./auto-settle";
 
@@ -266,4 +268,29 @@ it("never automatically settles parked work or requests its PR", () => {
   ]) {
     expect(decideAutoSettle({ lifecycle: parked, now: NOW, pullRequest, settings, thread: quietThread })).toBe("keep");
   }
+});
+
+describe("threadPullRequest", () => {
+  const pr = (state: "closed" | "draft" | "merged" | "open", updatedAt = "2026-12-01T00:00:00Z") =>
+    ({ outcome: "available", state, updatedAt }) as const;
+  const absent = { outcome: "absent" } as const;
+  const unknown = { outcome: "unknown" } as const;
+
+  it.each<[string, AutoSettlePullRequest[], AutoSettlePullRequest]>([
+    ["no environment", [], absent],
+    ["one lookup", [pr("merged")], pr("merged")],
+    ["no pull request anywhere", [absent, absent], absent],
+    ["an open one beside an unanswered lookup", [unknown, pr("open")], pr("open")],
+    ["a draft beside a merged one", [pr("merged"), pr("draft")], pr("draft")],
+    ["an unanswered lookup beside a merged one", [pr("merged"), unknown], unknown],
+    ["a merged one beside none", [absent, pr("merged")], pr("merged")],
+    [
+      "two finished ones",
+      [pr("merged", "2026-12-05T00:00:00Z"), pr("closed", "2026-12-02T00:00:00Z")],
+      pr("closed", "2026-12-02T00:00:00Z"),
+    ],
+    ["a finished one with a malformed time", [pr("merged"), pr("merged", "soon")], pr("merged", "soon")],
+  ])("with %s", (_, lookups, expected) => {
+    expect(threadPullRequest(lookups)).toEqual(expected);
+  });
 });
