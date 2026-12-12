@@ -443,6 +443,64 @@ describe("auto-archive workspaces", () => {
     expect(t.gitKeys).toEqual([]);
     expect(t.archived).toEqual(["t"]);
   });
+
+  it.each([
+    ["runs on the bb server", null],
+    ["runs in its own clean workspace", "env_t"],
+  ])("keeps a thread that %s and works in a workspace with uncommitted changes", async (_, environmentId) => {
+    const t = await setup({
+      threads: [quiet("t", { environmentId, workEnvironmentIds: ["env_work"] })],
+      rows: [settledFor("t", 40)],
+      git: (id) => (id === "env_work" ? dirty : clean),
+    });
+    await t.run();
+    expect(t.gitKeys.flat()).toContain("env_work");
+    expect(t.archived).toEqual([]);
+  });
+
+  it("archives a thread whose work workspaces are all clean", async () => {
+    const t = await setup({
+      threads: [quiet("t", { workEnvironmentIds: ["env_a", "env_b"] })],
+      rows: [settledFor("t", 40)],
+    });
+    await t.run();
+    expect(t.gitKeys.flat().sort()).toEqual(["env_a", "env_b"]);
+    expect(t.environmentReads.sort()).toEqual(["env_a", "env_b"]);
+    expect(t.archived).toEqual(["t"]);
+  });
+
+  it("keeps a thread whose work workspace has extra folders", async () => {
+    const t = await setup({
+      threads: [quiet("t", { workEnvironmentIds: ["env_work"] })],
+      rows: [settledFor("t", 40)],
+      environment: (id) => ({ id, additionalPaths: ["/workspace/other"] }),
+    });
+    await t.run();
+    expect(t.archived).toEqual([]);
+  });
+
+  it.each([
+    ["runs in it", { environmentId: "env_work" }],
+    ["works in it too", { workEnvironmentIds: ["env_work"] }],
+  ])("skips the check for a work workspace that a live thread %s", async (_, live) => {
+    const t = await setup({
+      threads: [quiet("t", { workEnvironmentIds: ["env_work"] }), quiet("live", live)],
+      rows: [settledFor("t", 40)],
+      git: () => dirty,
+    });
+    await t.run();
+    expect(t.gitKeys).toEqual([]);
+    expect(t.archived).toEqual(["t"]);
+  });
+
+  it("checks only the thread's own workspace on a bb whose rows have no work environments", async () => {
+    // bb before 0.52 sends no workEnvironmentIds.
+    const { workEnvironmentIds: _, ...older } = quiet("t", { environmentId: "env_t" });
+    const t = await setup({ threads: [older as ProjectThread], rows: [settledFor("t", 40)] });
+    await t.run();
+    expect(t.gitKeys).toEqual([["env_t"]]);
+    expect(t.archived).toEqual(["t"]);
+  });
 });
 
 describe("auto-archive extra folders", () => {
