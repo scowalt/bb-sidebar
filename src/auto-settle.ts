@@ -32,6 +32,31 @@ export type AutoSettlePullRequest =
       updatedAt: string;
     };
 
+type AvailablePullRequest = Extract<AutoSettlePullRequest, { outcome: "available" }>;
+
+const isOpen = (lookup: AutoSettlePullRequest) =>
+  lookup.outcome === "available" && (lookup.state === "open" || lookup.state === "draft");
+
+/**
+ * One pull request outcome for a thread from the lookups of every environment
+ * it works in. No environment means no pull request. An open or draft one
+ * anywhere is open work, and any unanswered lookup leaves it unknown. Among
+ * finished ones the earliest decides, so the merge rule waits until every one
+ * finished after the thread's last activity; a malformed time decides first,
+ * because it keeps the thread.
+ */
+export function threadPullRequest(lookups: readonly AutoSettlePullRequest[]): AutoSettlePullRequest {
+  const open = lookups.find(isOpen);
+  if (open) return open;
+  if (lookups.some((lookup) => lookup.outcome === "unknown")) return { outcome: "unknown" };
+  const finished = lookups.filter((lookup): lookup is AvailablePullRequest => lookup.outcome === "available");
+  const finishedAt = (lookup: AvailablePullRequest) => Date.parse(lookup.updatedAt);
+  return (
+    finished.find((lookup) => Number.isNaN(finishedAt(lookup))) ??
+    finished.sort((a, b) => finishedAt(a) - finishedAt(b))[0] ?? { outcome: "absent" }
+  );
+}
+
 interface AutoSettleSettings {
   afterDays: number | null;
   onMerge: boolean;

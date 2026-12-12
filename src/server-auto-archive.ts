@@ -13,6 +13,7 @@ import {
   workspaceVerdict,
   type WorkspaceStatusRow,
 } from "./auto-archive";
+import { threadEnvironmentIds } from "./thread-environments";
 
 const GIT_PLUGIN_ID = "bb--git";
 /** bb's Git plugin `status` accepts at most this many environment ids per call. */
@@ -313,15 +314,15 @@ export function createServerAutoArchive(
     }
     if (candidates.length === 0) return [];
 
-    // bb retires an archived thread's workspace only when no unarchived
-    // thread uses it any more. One that a thread outside every tree this pass
-    // may archive still uses stays as it is and needs no check; two due trees
-    // sharing a workspace do not vouch for each other.
+    // bb retires a workspace once no unarchived thread runs in it or links
+    // it. One that a thread outside every tree this pass may archive still
+    // uses stays as it is and needs no check; two due trees sharing a
+    // workspace do not vouch for each other.
     const archiving = new Set(candidates.flatMap((candidate) => candidate.threadIds));
     const environmentsOf = (threadIds: readonly string[]) => {
-      const ids = new Set(threadIds.map((id) => byId.get(id)?.environmentId ?? null).filter((id) => id !== null));
+      const ids = new Set(threadIds.flatMap((id) => threadEnvironmentIds(byId.get(id)!)));
       for (const thread of threads) {
-        if (!archiving.has(thread.id) && thread.environmentId) ids.delete(thread.environmentId);
+        if (!archiving.has(thread.id)) for (const id of threadEnvironmentIds(thread)) ids.delete(id);
       }
       return [...ids];
     };
