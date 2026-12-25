@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
+
 ## [0.3.30] - 2026-12-27
 
 ### Changed
