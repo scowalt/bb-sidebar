@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
+
 ### Improved
 
 - **Settle from a compact row** — Hover over a one-line thread and the Settle button takes the place of its provider icon. Touch screens show both.
