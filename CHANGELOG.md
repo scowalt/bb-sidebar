@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
+
 ### Added
 
 - **Reuse a project color in one click** — The project Color setting shows the colors other projects already use as swatches, so projects that belong together (one client, one account) can share a color without copying hex values ([#103](https://github.com/yusuf8834/bb-sidebar/pull/103) by [@rangersnuggles](https://github.com/rangersnuggles)).

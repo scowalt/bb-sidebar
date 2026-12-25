@@ -91,9 +91,8 @@ export function PullRequestRail({
     <PullRequestBar
       role="img"
       aria-label={describePullRequests(summary)}
-      data-settle-fade=""
       segments={summary.segments}
-      className={cn("pointer-events-none absolute", RAIL_POSITION[layout])}
+      className={cn("pointer-events-none absolute opacity-0", RAIL_POSITION[layout])}
     />
   );
 }

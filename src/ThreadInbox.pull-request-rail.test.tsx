@@ -96,7 +96,7 @@ describe("pull request rail", () => {
     expect(pending.className).not.toContain("bb-sidebar-working-pulse");
     expect(bar.querySelector('[data-status="checks_failed"]')!.className).toContain("bb-sidebar-pr-alert");
     expect(bar.className).toContain("pointer-events-none");
-    expect(bar.className).toContain("absolute");
+    expect(bar.className).toContain("opacity-0");
     const count = screen.getByText("1/4");
     expect(count.className).toContain("text-[color:var(--bb-sidebar-pr-alert)]");
     expect(screen.queryByRole("link", { name: /^#/ })).toBeNull();
@@ -204,7 +204,7 @@ describe("pull request rail", () => {
       lifecycle: [],
       rows: { thr_parked: { scanned: true, scanFailed: false, entries: [entry(1), entry(2, failing)] } },
     });
-    await screen.findByRole("img", { name: "Pull requests: 0 of 2 merged, 1 failing, 1 ready" });
+    expect((await rail("Pull requests: 0 of 2 merged, 1 failing, 1 ready")).className).toContain("opacity-0");
     expect(requested).toEqual([["thr_parked"]]);
   });
 
@@ -252,7 +252,7 @@ describe("pull request rails on subthread rows", () => {
     const bar = await within(row).findByRole("img", { name: "Pull requests: 0 of 2 merged, 1 failing, 1 ready" });
     expect(segments(bar)).toEqual(["checks_failed", "ready"]);
     expect(bar.className).toContain("pointer-events-none");
-    expect(row.className).toContain("relative");
+    expect(bar.className).toContain("opacity-0");
     expect(within(row).queryByText("0/2")).toBeNull();
     expect(requested.flat()).toContain("thr_child");
   });
