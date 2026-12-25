@@ -26,6 +26,10 @@
 - **Archive settled threads** no longer archives Bots, which paused their scheduled tasks. A thread with a Bot among its children stays too.
 - Opening the sidebar with hundreds of settled threads is faster. It draws right away from a saved list of up to 2,000 threads. When that list is missing or may be incomplete, the sidebar waits up to five seconds for thread states before drawing Active. [#116](https://github.com/yusuf8834/bb-sidebar/pull/116) by [@Kacep91](https://github.com/Kacep91)
 
+### Changed
+
+- Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
+
 ## [0.3.30] - 2026-12-27
 
 ### Changed
