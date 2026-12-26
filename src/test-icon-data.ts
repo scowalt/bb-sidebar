@@ -1,4 +1,5 @@
 // Actual package icons, loaded through leaf exports in isolated test workers.
+export { default as Archive02Icon } from "@hugeicons/core-free-icons/Archive02Icon";
 export { default as ArrowDown01Icon } from "@hugeicons/core-free-icons/ArrowDown01Icon";
 export { default as ArrowLeft01Icon } from "@hugeicons/core-free-icons/ArrowLeft01Icon";
 export { default as ArrowRight01Icon } from "@hugeicons/core-free-icons/ArrowRight01Icon";
@@ -24,6 +25,7 @@ export { default as FolderGitIcon } from "@hugeicons/core-free-icons/FolderGitIc
 export { default as GitBranchIcon } from "@hugeicons/core-free-icons/GitBranchIcon";
 export { default as GitPullRequestIcon } from "@hugeicons/core-free-icons/GitPullRequestIcon";
 export { default as HelpCircleIcon } from "@hugeicons/core-free-icons/HelpCircleIcon";
+export { default as HistoryIcon } from "@hugeicons/core-free-icons/HistoryIcon";
 export { default as Loading03Icon } from "@hugeicons/core-free-icons/Loading03Icon";
 export { default as Megaphone01Icon } from "@hugeicons/core-free-icons/Megaphone01Icon";
 export { default as PauseCircleIcon } from "@hugeicons/core-free-icons/PauseCircleIcon";

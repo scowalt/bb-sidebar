@@ -4,6 +4,7 @@ import { memo, useCallback } from "react";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { sortsActiveByTime, type ActiveSortMode } from "./inbox-layout";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
+import type { InboxRow } from "./inbox-groups";
 
 type ActiveShelfKind = "pinned" | "inbox";
 
@@ -14,6 +15,8 @@ export type InboxThreadOptions = {
   renameShelf?: "active" | "working" | "inactive";
   showEnvironment?: boolean;
   showChildAttention?: boolean;
+  inbox?: InboxRow;
+  onInboxRenamingChange?: (row: InboxRow, editing: boolean) => void;
 };
 
 const NO_CHILDREN: readonly PluginSidebarThread[] = [];
@@ -35,6 +38,8 @@ const InboxThread = memo(function InboxThread({
   childrenExpanded,
   threadReorderControls,
   activeSortMode,
+  inbox,
+  onInboxRenamingChange,
 }: {
   thread: PluginSidebarThread;
   shelf: ActiveShelfKind;
@@ -48,6 +53,8 @@ const InboxThread = memo(function InboxThread({
   childrenExpanded: boolean;
   threadReorderControls: ReorderControls;
   activeSortMode: ActiveSortMode;
+  inbox?: InboxRow;
+  onInboxRenamingChange?: InboxThreadOptions["onInboxRenamingChange"];
 }) {
   const { sidebarSettings, childrenByParentId } = useInboxEnvironment();
   const { activeThreadId } = useInboxActivity();
@@ -61,14 +68,16 @@ const InboxThread = memo(function InboxThread({
         else next.delete(thread.id);
         return next;
       });
+      if (inbox) onInboxRenamingChange?.(inbox, editing);
     },
-    [thread.id, renameShelf, setRenamingShelfLocks],
+    [thread.id, renameShelf, setRenamingShelfLocks, inbox, onInboxRenamingChange],
   );
   return (
     <ThreadCard
       thread={thread}
       showProject={showProject}
-      projectIconOnly={renameShelf !== "inactive" && settings.compactProjectIconOnly}
+      projectIconOnly={!inbox && renameShelf !== "inactive" && settings.compactProjectIconOnly}
+      inbox={inbox}
       showEnvironment={showEnvironment}
       isActive={thread.id === activeThreadId}
       isWoke={isWoke}
@@ -85,9 +94,10 @@ const InboxThread = memo(function InboxThread({
       }
       compactWhenWorking={compact || settings.threadDisplay === "compact-working"}
       compactAlways={
-        settings.threadDisplay === "compact-all" &&
-        !(shelf === "pinned" && settings.keepPinnedThreadsFull) &&
-        !(isWoke && settings.keepWokeThreadsFull)
+        inbox !== undefined ||
+        (settings.threadDisplay === "compact-all" &&
+          !(shelf === "pinned" && settings.keepPinnedThreadsFull) &&
+          !(isWoke && settings.keepWokeThreadsFull))
       }
     />
   );
@@ -114,6 +124,8 @@ export function createInboxThreadRenderer({
       renameShelf = "active",
       showEnvironment = true,
       showChildAttention = true,
+      inbox,
+      onInboxRenamingChange,
     }: InboxThreadOptions = {},
   ) => (
     <InboxThread
@@ -130,6 +142,8 @@ export function createInboxThreadRenderer({
       childrenExpanded={expandedChildParentIds.has(thread.id)}
       threadReorderControls={threadReorderControls}
       activeSortMode={activeSortMode}
+      inbox={inbox}
+      onInboxRenamingChange={onInboxRenamingChange}
     />
   );
 }

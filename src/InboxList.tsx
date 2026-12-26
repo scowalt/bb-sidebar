@@ -1,0 +1,372 @@
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useSidebarThreadRowStatuses, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import { CleanSettledDialog } from "./CleanSettledDialog";
+import { Icon, type IconName } from "./components/Icon";
+import { useInboxActions, useInboxActivity, useInboxEnvironment } from "./InboxContext";
+import {
+  INBOX_GROUP_LABELS,
+  isShelvedShelf,
+  layoutInbox,
+  type InboxEntry,
+  type InboxGroup,
+  type InboxRow,
+} from "./inbox-groups";
+import { sortActiveThreads, type ActiveSortMode } from "./inbox-layout";
+import { matchesInboxSearch } from "./InboxSearch";
+import type { createInboxThreadRenderer } from "./InboxThreadRenderer";
+import { cn } from "./lib/utils";
+import { TRAILING_GLYPH_BOX_CLASS, useWorkingForDisplay } from "./StatusSlot";
+import { ActiveEmptyState } from "./ThreadInboxEmptyStates";
+import { LoadMoreButton, SETTLED_PAGE_SIZE, Shelf, ShelvedRow } from "./ThreadInboxShelves";
+import { isWorkingTree } from "./working-tree";
+
+type InboxSection = InboxGroup | "background" | "later";
+
+const INITIALLY_OPEN: readonly InboxSection[] = ["attention", "current", "pinned", "working"];
+const RESULT_PAGE_SIZE = 50;
+const BACKGROUND_GROUPS = ["working", "queued"] as const;
+const LATER_GROUPS = [
+  ["inactive", "PauseCircle"],
+  ["snoozed", "Clock"],
+  ["parked", "Car"],
+] as const;
+
+const HEADING_CLASS = {
+  top: "mt-3 h-7 text-xs font-semibold",
+  lower: "h-8 text-sm",
+  nested: "h-7 text-xs",
+};
+
+type ShelfRows = { threads: readonly PluginSidebarThread[] };
+
+export function InboxList({
+  shelves,
+  selectedId,
+  activeSortMode,
+  renderActiveThread,
+  query,
+  settledLimit,
+  expandedChildParentIds,
+}: {
+  shelves: Record<"pinned" | "inbox" | "working" | "inactive" | "snoozed" | "parked" | "settled", ShelfRows>;
+  selectedId: string | null;
+  activeSortMode: ActiveSortMode;
+  renderActiveThread: ReturnType<typeof createInboxThreadRenderer>;
+  query: string | null;
+  settledLimit: number;
+  expandedChildParentIds: ReadonlySet<string>;
+}) {
+  const { childrenByParentId, projectNameById, lifecycle } = useInboxEnvironment();
+  const { now: clockNow } = useInboxActivity();
+  const { setSettledLimit, onNavigate } = useInboxActions();
+  const isWorking = useWorkingForDisplay();
+  const rowStatuses = useSidebarThreadRowStatuses();
+  const [openSections, setOpenSections] = useState(() => new Set(INITIALLY_OPEN));
+  const [held, setHeld] = useState<{ threadId: string; group: InboxGroup } | null>(null);
+  const onRenamingChange = useCallback(
+    (row: InboxRow, editing: boolean) => setHeld(editing ? { threadId: row.thread.id, group: row.group } : null),
+    [],
+  );
+
+  const { pinned, inbox, working, inactive, snoozed, parked, settled } = shelves;
+  const entries = useMemo(() => {
+    const on = (shelf: InboxEntry["shelf"], rows: readonly PluginSidebarThread[]): InboxEntry[] =>
+      rows.map((thread) => ({ shelf, thread }));
+    const workingIds = new Set(working.threads.map((thread) => thread.id));
+    const live = sortActiveThreads([...inbox.threads, ...working.threads], activeSortMode);
+    return [
+      ...on("pinned", pinned.threads),
+      ...live.map((thread): InboxEntry => ({ shelf: workingIds.has(thread.id) ? "working" : "inbox", thread })),
+      ...on("inactive", inactive.threads),
+      ...on("snoozed", snoozed.threads),
+      ...on("parked", parked.threads),
+      ...on("settled", settled.threads),
+    ];
+  }, [
+    activeSortMode,
+    pinned.threads,
+    inbox.threads,
+    working.threads,
+    inactive.threads,
+    snoozed.threads,
+    parked.threads,
+    settled.threads,
+  ]);
+  const groups = useMemo(
+    () =>
+      layoutInbox(entries, {
+        selectedId,
+        held,
+        childrenByParent: childrenByParentId,
+        isBusy: (thread) =>
+          isWorkingTree(thread, childrenByParentId.get(thread.id) ?? [], childrenByParentId, isWorking),
+      }),
+    [entries, selectedId, held, childrenByParentId, isWorking],
+  );
+  const now = useMemo(() => Date.now(), [clockNow, groups]);
+
+  const searched = query?.trim() ? query : null;
+  const [resultPage, setResultPage] = useState({ query: searched, limit: RESULT_PAGE_SIZE });
+  const resultLimit = resultPage.query === searched ? resultPage.limit : RESULT_PAGE_SIZE;
+  const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const scroller = rootRef.current?.closest("[data-list-motion-scroller]");
+    if (scroller) scroller.scrollTop = 0;
+  }, [searched]);
+
+  const renderRow = (row: InboxRow, showProject = false) => {
+    const { thread, shelf } = row;
+    if (isShelvedShelf(shelf)) {
+      return (
+        <ShelvedRow
+          key={thread.id}
+          thread={thread}
+          shelf={shelf}
+          now={now}
+          childrenExpanded={expandedChildParentIds.has(thread.id)}
+          detail={
+            !showProject && row.group === "current"
+              ? [projectNameById.get(thread.projectId), INBOX_GROUP_LABELS[shelf]].filter(Boolean).join(" · ")
+              : undefined
+          }
+        />
+      );
+    }
+    return renderActiveThread(thread, shelf === "pinned" ? "pinned" : "inbox", {
+      reorderable: false,
+      renameShelf: shelf === "working" || shelf === "inactive" ? shelf : "active",
+      showProject,
+      inbox: row,
+      onInboxRenamingChange: onRenamingChange,
+    });
+  };
+  const rowList = (rows: readonly InboxRow[], showProject = false) => (
+    <Shelf label={null}>{rows.map((row) => renderRow(row, showProject))}</Shelf>
+  );
+
+  if (searched !== null) {
+    const results = Object.values(groups)
+      .flat()
+      .filter((row) =>
+        matchesInboxSearch(row, searched, {
+          childrenByParent: childrenByParentId,
+          projectNameById,
+          rowStatuses,
+          woke: lifecycle.wokeFor(row.thread),
+        }),
+      );
+    return (
+      <div ref={rootRef} className="pt-1">
+        {results.length === 0 ? (
+          <p role="status" className="px-2.5 py-4 text-xs text-muted-foreground">
+            No matches. Try another thread or project.
+          </p>
+        ) : (
+          <section aria-label="Search results">{rowList(results.slice(0, resultLimit), true)}</section>
+        )}
+        {results.length > resultLimit ? (
+          <LoadMoreButton
+            hidden={results.length - resultLimit}
+            onClick={() => setResultPage({ query: searched, limit: resultLimit + SETTLED_PAGE_SIZE })}
+          />
+        ) : null}
+      </div>
+    );
+  }
+
+  if (entries.length === 0) return <ActiveEmptyState />;
+
+  const disclosure = (section: InboxSection) => ({
+    open: openSections.has(section),
+    onToggle: () =>
+      setOpenSections((current) => {
+        const next = new Set(current);
+        if (!next.delete(section)) next.add(section);
+        else if (section === "background") next.delete("queued");
+        return next;
+      }),
+  });
+  const hasNews = (rows: readonly InboxRow[]) =>
+    rows.some(({ thread }) => thread.isUnread || lifecycle.wokeFor(thread));
+  const backgroundCount = groups.working.length + groups.queued.length;
+  const laterCount = groups.inactive.length + groups.snoozed.length + groups.parked.length + groups.settled.length;
+
+  return (
+    <div ref={rootRef} className="border-t border-sidebar-border">
+      <InboxGroupSection
+        label={INBOX_GROUP_LABELS.attention}
+        level="top"
+        count={groups.attention.length}
+        showCount
+        className="text-[color:var(--bb-sidebar-badge-needs-you-fg)]"
+        {...disclosure("attention")}
+      >
+        {rowList(groups.attention)}
+      </InboxGroupSection>
+      <InboxGroupSection
+        label={INBOX_GROUP_LABELS.current}
+        level="top"
+        count={groups.current.length}
+        {...disclosure("current")}
+      >
+        {rowList(groups.current)}
+      </InboxGroupSection>
+      <InboxGroupSection
+        label={INBOX_GROUP_LABELS.pinned}
+        icon="Pin"
+        level="top"
+        count={groups.pinned.length}
+        hasNews={hasNews(groups.pinned)}
+        {...disclosure("pinned")}
+      >
+        {rowList(groups.pinned)}
+      </InboxGroupSection>
+      {backgroundCount + groups.recent.length + laterCount > 0 ? (
+        <div className="mt-3 border-t border-sidebar-border pt-1">
+          <InboxGroupSection
+            label="Background"
+            icon="Pulse"
+            level="lower"
+            count={backgroundCount}
+            {...disclosure("background")}
+          >
+            <div className="ml-3">
+              {BACKGROUND_GROUPS.map((group) => (
+                <InboxGroupSection
+                  key={group}
+                  label={INBOX_GROUP_LABELS[group]}
+                  level="nested"
+                  count={groups[group].length}
+                  {...disclosure(group)}
+                >
+                  {rowList(groups[group])}
+                </InboxGroupSection>
+              ))}
+            </div>
+          </InboxGroupSection>
+          <InboxGroupSection
+            label={INBOX_GROUP_LABELS.recent}
+            icon="History"
+            level="lower"
+            count={groups.recent.length}
+            hasNews={hasNews(groups.recent)}
+            {...disclosure("recent")}
+          >
+            {rowList(groups.recent)}
+          </InboxGroupSection>
+          <InboxGroupSection
+            label="Later & settled"
+            icon="Archive"
+            level="lower"
+            count={laterCount}
+            {...disclosure("later")}
+          >
+            <div className="ml-3">
+              {LATER_GROUPS.map(([group, icon]) => (
+                <InboxGroupSection
+                  key={group}
+                  label={INBOX_GROUP_LABELS[group]}
+                  icon={icon}
+                  level="nested"
+                  count={groups[group].length}
+                  {...disclosure(group)}
+                >
+                  {rowList(groups[group])}
+                </InboxGroupSection>
+              ))}
+              <InboxGroupSection
+                label={INBOX_GROUP_LABELS.settled}
+                icon="Meditation"
+                level="nested"
+                count={groups.settled.length}
+                action={
+                  <CleanSettledDialog threadIds={settled.threads.map((thread) => thread.id)} onNavigate={onNavigate} />
+                }
+                {...disclosure("settled")}
+              >
+                {rowList(groups.settled.slice(0, settledLimit))}
+                {groups.settled.length > settledLimit ? (
+                  <LoadMoreButton
+                    hidden={groups.settled.length - settledLimit}
+                    onClick={() => setSettledLimit((limit) => limit + SETTLED_PAGE_SIZE)}
+                  />
+                ) : null}
+              </InboxGroupSection>
+            </div>
+          </InboxGroupSection>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function InboxGroupSection({
+  label,
+  icon,
+  level,
+  count,
+  open,
+  onToggle,
+  hasNews = false,
+  className,
+  action,
+  showCount = level !== "top",
+  children,
+}: {
+  label: string;
+  icon?: IconName;
+  level: keyof typeof HEADING_CLASS;
+  count: number;
+  open: boolean;
+  onToggle: () => void;
+  hasNews?: boolean;
+  className?: string;
+  action?: ReactNode;
+  showCount?: boolean;
+  children: ReactNode;
+}) {
+  if (count === 0) return null;
+  const counted = showCount || !open;
+  return (
+    <section aria-label={label}>
+      <div className="relative">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={onToggle}
+          className={cn(
+            "flex w-full items-center gap-2 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:bg-sidebar-accent/60 focus-visible:ring-1 focus-visible:ring-ring",
+            HEADING_CLASS[level],
+            className,
+          )}
+        >
+          {icon ? <Icon name={icon} className="size-3.5 shrink-0" aria-hidden /> : null}
+          <span className="min-w-0 truncate">{label}</span>
+          {hasNews && !open ? (
+            <span
+              role="img"
+              aria-label="Unread"
+              className="size-1.5 shrink-0 rounded-full bg-[color:var(--bb-sidebar-tone-success)]"
+            />
+          ) : null}
+          {counted ? (
+            <span className={cn("text-2xs font-normal tabular-nums", level !== "top" && "ml-auto")}>{count}</span>
+          ) : null}
+          {action ? <span aria-hidden="true" className="size-4 shrink-0" /> : null}
+          <span className={cn(TRAILING_GLYPH_BOX_CLASS, (level === "top" || !counted) && "ml-auto")}>
+            <Icon
+              name="ChevronDown"
+              aria-hidden
+              className={cn(
+                "size-3 text-muted-foreground/60 transition-transform duration-150 ease-out motion-reduce:transition-none",
+                !open && "-rotate-90",
+              )}
+            />
+          </span>
+        </button>
+        {action}
+      </div>
+      {open ? children : null}
+    </section>
+  );
+}

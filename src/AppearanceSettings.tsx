@@ -19,6 +19,10 @@ const displays: Record<ThreadDisplay, { title: string; description: string }> = 
     title: "Compact all threads",
     description: "Keep status, unread indicators and child counts on one line.",
   },
+  inbox: {
+    title: "Inbox",
+    description: "Threads that need you come first. The Working shelf and docking settings don't apply.",
+  },
 };
 
 const animationLabels: Record<SettleChoice, string> = {
@@ -51,7 +55,7 @@ export function AppearanceSettings({
         options={THREAD_DISPLAYS.map((key) => ({ key, ...displays[key] }))}
         onChange={(value) => update("threadDisplay", value)}
       >
-        {draft.threadDisplay !== "full" ? (
+        {draft.threadDisplay === "compact-working" || draft.threadDisplay === "compact-all" ? (
           <>
             <CompactProjectNames draft={draft} update={update} />
             {draft.threadDisplay === "compact-all" ? (
