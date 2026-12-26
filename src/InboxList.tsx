@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode
 import { useSidebarThreadRowStatuses, type PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { CleanSettledDialog } from "./CleanSettledDialog";
 import { Icon, type IconName } from "./components/Icon";
-import { useInboxActions, useInboxActivity, useInboxEnvironment } from "./InboxContext";
+import { InboxEnvironmentProvider, useInboxActions, useInboxActivity, useInboxEnvironment } from "./InboxContext";
 import {
   INBOX_GROUP_LABELS,
   isShelvedShelf,
@@ -57,10 +57,12 @@ export function InboxList({
   settledLimit: number;
   expandedChildParentIds: ReadonlySet<string>;
 }) {
-  const { childrenByParentId, projectNameById, lifecycle } = useInboxEnvironment();
+  const environment = useInboxEnvironment();
+  const { childrenByParentId, projectNameById, lifecycle } = environment;
   const { now: clockNow } = useInboxActivity();
   const { setSettledLimit, onNavigate } = useInboxActions();
-  const draggingSubagent = useDragReparent()?.reparentDrag?.hasParent;
+  const searched = query?.trim() ? query : null;
+  const draggingSubagent = useDragReparent()?.reparentDrag?.hasParent && searched === null;
   const isWorking = useWorkingForDisplay();
   const rowStatuses = useSidebarThreadRowStatuses();
   const [openSections, setOpenSections] = useState(() => new Set(INITIALLY_OPEN));
@@ -105,22 +107,35 @@ export function InboxList({
       }),
     [entries, selectedId, held, childrenByParentId, isWorking],
   );
-  const [dragStartGroups, setDragStartGroups] = useState<typeof liveGroups | null>(null);
-  if (draggingSubagent && !dragStartGroups) setDragStartGroups(liveGroups);
-  if (!draggingSubagent && dragStartGroups) setDragStartGroups(null);
-  const groups = useMemo(() => {
-    if (!draggingSubagent || !dragStartGroups) return liveGroups;
+  const [dragStart, setDragStart] = useState<{
+    groups: typeof liveGroups;
+    childrenByParentId: typeof childrenByParentId;
+  } | null>(null);
+  if (draggingSubagent && !dragStart) setDragStart({ groups: liveGroups, childrenByParentId });
+  if (!draggingSubagent && dragStart) setDragStart(null);
+  const { groups, rowEnvironment } = useMemo(() => {
+    if (!draggingSubagent || !dragStart) return { groups: liveGroups, rowEnvironment: environment };
     const listed = new Set(entries.map(({ thread }) => thread.id));
-    return Object.fromEntries(
-      Object.entries(dragStartGroups).map(([group, rows]) => [
+    const groups = Object.fromEntries(
+      Object.entries(dragStart.groups).map(([group, rows]) => [
         group,
         rows.filter(({ thread }) => listed.has(thread.id)),
       ]),
-    ) as typeof liveGroups;
-  }, [draggingSubagent, dragStartGroups, liveGroups, entries]);
+    );
+    const children = new Map<string, readonly PluginSidebarThread[]>();
+    for (const [parentId, siblings] of dragStart.childrenByParentId) {
+      const live = environment.childrenByParentId.get(parentId);
+      if (!live) continue;
+      const ids = new Set(live.map((child) => child.id));
+      children.set(
+        parentId,
+        siblings.filter((child) => ids.has(child.id)),
+      );
+    }
+    return { groups, rowEnvironment: { ...environment, childrenByParentId: children } };
+  }, [draggingSubagent, dragStart, liveGroups, entries, environment]);
   const now = useMemo(() => Date.now(), [clockNow, liveGroups]);
 
-  const searched = query?.trim() ? query : null;
   const [resultPage, setResultPage] = useState({ query: searched, limit: RESULT_PAGE_SIZE });
   const resultLimit = resultPage.query === searched ? resultPage.limit : RESULT_PAGE_SIZE;
   const rootRef = useRef<HTMLDivElement>(null);
@@ -203,7 +218,7 @@ export function InboxList({
   const backgroundCount = groups.working.length + groups.queued.length;
   const laterCount = groups.inactive.length + groups.snoozed.length + groups.parked.length + groups.settled.length;
 
-  return (
+  const list = (
     <div ref={rootRef} className="border-t border-sidebar-border">
       <InboxGroupSection
         label={INBOX_GROUP_LABELS.attention}
@@ -311,6 +326,7 @@ export function InboxList({
       ) : null}
     </div>
   );
+  return <InboxEnvironmentProvider value={rowEnvironment}>{list}</InboxEnvironmentProvider>;
 }
 
 function InboxGroupSection({
