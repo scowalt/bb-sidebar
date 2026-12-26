@@ -67,6 +67,9 @@ test("Inbox hides queued threads, finds them in search and resets Queued when Ba
     await sidebar.getByRole("button", { name: /Search threads/i }).click();
     await page.keyboard.type("tomorrow");
     await expect(scheduled).toBeVisible();
+    const resultTitle = sidebar.getByText(title, { exact: true });
+    await expect(resultTitle).toBeVisible();
+    expect(await resultTitle.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect(sidebar.getByRole("link", { name: pin.title })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(background).toHaveAttribute("aria-expanded", "false");
