@@ -25,7 +25,13 @@ async function renderInbox(
     rows = [],
     settings = {},
     activeThreadId = null,
-  }: { rows?: unknown[]; settings?: Record<string, unknown>; activeThreadId?: string | null } = {},
+    scheduledSends = {},
+  }: {
+    rows?: unknown[];
+    settings?: Record<string, unknown>;
+    activeThreadId?: string | null;
+    scheduledSends?: Record<string, number>;
+  } = {},
 ) {
   const rendered = renderSlot(
     inbox,
@@ -41,6 +47,8 @@ async function renderInbox(
           ...settings,
         }),
         listLifecycle: () => ({ rows }),
+        getThreadLimits: () => ({}),
+        getScheduledSends: () => scheduledSends,
       },
     },
   );
@@ -261,6 +269,27 @@ describe("Inbox groups", () => {
     expect(within(childList("Quiet parent")!).getByText("Waiting child")).toBeDefined();
   });
 
+  it("keeps a waiting send in Queued after the inactivity cutoff, but respects a snooze", async () => {
+    const old = { createdAt: 100, updatedAt: 100, latestAttentionAt: 100, queuedWork: "waiting" } as const;
+    const tomorrow = Date.now() + 86_400_000;
+    await renderInbox(
+      [recent({ id: "draft", title: "Draft", ...old }), recent({ id: "later", title: "Later", ...old })],
+      {
+        settings: { inactiveThreadsEnabled: true, inactiveAfterHours: 6 },
+        rows: [shelfRow("later", { snoozedAt: 200, snoozedUntil: tomorrow })],
+        scheduledSends: { later: tomorrow },
+      },
+    );
+
+    await screen.findByRole("region", { name: "Later & settled" });
+    toggle("Background");
+    toggle("Queued");
+    expect(titles("Queued")).toEqual(["Draft"]);
+    toggle("Later & settled");
+    toggle("Snoozed");
+    expect(titles("Snoozed")).toEqual(["Atlas · Later"]);
+  });
+
   it("keeps a working tree in Working, not Later, when its root is old and the Working shelf is off", async () => {
     await renderInbox(
       [
@@ -332,6 +361,20 @@ describe("Inbox search", () => {
     search("nothing like this");
     expect(results()).toEqual([]);
     expect(screen.getByText("No matches. Try another thread or project.")).toBeDefined();
+  });
+
+  it("finds waiting sends by status even when a pinned or open row shows something else", async () => {
+    await renderInbox(
+      [
+        recent({ id: "pin", title: "Release", isPinned: true, indicator: "unread-success", queuedWork: "waiting" }),
+        recent({ id: "open", title: "Importer", ...working, queuedWork: "waiting" }),
+        recent({ id: "other", title: "Upload", ...working }),
+      ],
+      { activeThreadId: "open" },
+    );
+
+    search("queued");
+    expect(results().sort()).toEqual(["Importer", "Release"]);
   });
 
   it("searches only the chosen project", async () => {

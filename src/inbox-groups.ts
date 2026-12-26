@@ -111,10 +111,11 @@ export function layoutInbox(
     else if (held?.threadId === thread.id) group = held.group;
     else if (shelf === "pinned") group = "pinned";
     else if (thread.id === selectedId) group = "current";
-    else if (shelf !== "inbox" && shelf !== "working") group = shelf;
+    else if (isShelvedShelf(shelf)) group = shelf;
     else if (thread.queuedWork === "waiting") group = "queued";
     else if (busy) group = "working";
-    else group = descendants.some((child) => child.queuedWork === "waiting") ? "queued" : "recent";
+    else if (descendants.some((child) => child.queuedWork === "waiting")) group = "queued";
+    else group = shelf === "inactive" ? "inactive" : "recent";
     groups[group].push({ shelf, thread, group, alert, busy });
   }
   return groups;

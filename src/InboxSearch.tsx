@@ -66,6 +66,7 @@ export function matchesInboxSearch(
       threadDisplayTitle(thread),
       projectNameById.get(thread.projectId),
       threadShortStatus(withChildFailure(thread))?.label,
+      thread.queuedWork === "waiting" ? INBOX_GROUP_LABELS.queued : undefined,
       thread.isUnread ? "Unread" : undefined,
       rowStatuses.get(thread.id)?.label,
     ]),
