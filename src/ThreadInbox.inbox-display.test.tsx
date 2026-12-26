@@ -1,7 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
-import { inbox, listProps, loadInboxApp, rowLinks, thread, defaultSidebarSettings } from "./test-inbox";
+import {
+  inbox,
+  listedChild,
+  listProps,
+  loadInboxApp,
+  rowLinks,
+  startDrag,
+  thread,
+  toastMocks,
+  defaultSidebarSettings,
+} from "./test-inbox";
 import { renderSlot } from "./test-slot";
 
 await loadInboxApp();
@@ -26,11 +36,13 @@ async function renderInbox(
     settings = {},
     activeThreadId = null,
     scheduledSends = {},
+    rpc = {},
   }: {
     rows?: unknown[];
     settings?: Record<string, unknown>;
     activeThreadId?: string | null;
     scheduledSends?: Record<string, number>;
+    rpc?: NonNullable<Parameters<typeof renderSlot>[2]>["rpc"];
   } = {},
 ) {
   const rendered = renderSlot(
@@ -49,6 +61,7 @@ async function renderInbox(
         listLifecycle: () => ({ rows }),
         getThreadLimits: () => ({}),
         getScheduledSends: () => scheduledSends,
+        ...rpc,
       },
     },
   );
@@ -331,6 +344,189 @@ describe("Inbox groups", () => {
     );
     fireEvent.keyDown(input, { key: "Escape" });
     expect(titles("Open thread")).toEqual(["Renaming me"]);
+  });
+});
+
+describe("a failure already read", () => {
+  const listed = (overrides: Partial<PluginSidebarThread> & { title?: string }) =>
+    listedChild(recent({ id: "build", title: "Broken build", ...overrides }));
+  const readFailure = { status: "error", isUnread: false } as const;
+
+  it("leaves Needs you once opened, but stays marked as failed in Open thread, Recent and search", async () => {
+    const threads = [listed({ status: "error", isUnread: true }), recent({ id: "other", title: "Other" })];
+    const rendered = await renderInbox(threads);
+    expect(titles("Needs you")).toEqual(["Broken build"]);
+
+    const List = inbox.component;
+    const show = (key: string, next: PluginSidebarThread, activeThreadId: string) => {
+      threads[0] = next;
+      rendered.rerender(<List key={key} {...listProps} activeThreadId={activeThreadId} />);
+    };
+    show("open", listed(readFailure), "build");
+    await screen.findByRole("region", { name: "Open thread" });
+    expect(titles("Open thread")).toEqual(["Broken build"]);
+    expect(row("Broken build").textContent).toContain("Atlas · Thread failed");
+    expect(within(row("Broken build")).getByLabelText("Thread failed")).toBeDefined();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+
+    show("left", listed(readFailure), "other");
+    await waitFor(() => expect(titles("Open thread")).toEqual(["Other"]));
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+    expect(within(region("Recent")).queryByRole("img", { name: "Unread" })).toBeNull();
+    toggle("Recent");
+    expect(within(row("Broken build")).getByLabelText("Thread failed")).toBeDefined();
+    search("failed");
+    expect(results()).toEqual(["Broken build"]);
+    expect(within(row("Broken build")).getByLabelText("Thread failed")).toBeDefined();
+
+    show("recovered", listed({ status: "idle" }), "build");
+    await waitFor(() => expect(titles("Open thread")).toEqual(["Broken build"]));
+    expect(row("Broken build").textContent).toContain("Atlas · Idle");
+    expect(within(row("Broken build")).queryByLabelText("Thread failed")).toBeNull();
+    search("failed");
+    expect(results()).toEqual([]);
+  });
+
+  it("stays in Pinned, marked as failed", async () => {
+    await renderInbox([listed({ ...readFailure, isPinned: true })]);
+
+    expect(titles("Pinned")).toEqual(["Broken build"]);
+    expect(within(row("Broken build")).getByLabelText("Thread failed")).toBeDefined();
+    expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+  });
+
+  it("stays settled, where search finds it", async () => {
+    await renderInbox([listed(readFailure)], { rows: [shelfRow("build", { settledAt: AFTER_ACTIVITY() })] });
+    await screen.findByRole("region", { name: "Later & settled" });
+
+    search("failed");
+    expect(results()).toEqual(["Atlas · Broken build"]);
+    search("settled");
+    expect(results()).toEqual(["Atlas · Broken build"]);
+  });
+
+  it.each([
+    ["a question", { hasPendingInteraction: true }, "Waiting for your answer", "Needs you"],
+    ["a failed send", { queuedWork: "failed" }, "Send failed", "Needs you"],
+    ["a queued message", { queuedWork: "waiting" }, "Queued", "Open thread"],
+    [
+      "background work",
+      { activity: { workflows: 0, backgroundAgents: 0, backgroundCommands: 1, planMode: 0 } },
+      "Command",
+      "Open thread",
+    ],
+  ] as const)("lets %s speak first", async (_name, state, reason, group) => {
+    await renderInbox([listed({ ...readFailure, ...state })], { activeThreadId: "build" });
+
+    expect(titles(group)).toEqual(["Broken build"]);
+    expect(row("Broken build").textContent).toContain(`Atlas · ${reason}`);
+    expect(within(row("Broken build")).queryByLabelText("Thread failed")).toBeNull();
+  });
+
+  it("reads Retrying while bb's retry waits, and Working while a subagent works", async () => {
+    await renderInbox(
+      [
+        listed({ ...readFailure, queuedWork: "waiting" }),
+        listed({ ...readFailure, id: "parent", title: "Busy parent", isPinned: true }),
+        recent({ id: "c1", title: "Busy child", parentThreadId: "parent", ...working }),
+      ],
+      {
+        activeThreadId: "build",
+        rpc: {
+          getThreadLimits: () => ({ build: { retry: { id: "retry", sendAt: Date.now() + 60_000, failed: false } } }),
+        },
+      },
+    );
+
+    await waitFor(() => expect(row("Broken build").textContent).toContain("Atlas · Retrying"));
+    expect(within(row("Busy parent")).queryByLabelText("Thread failed")).toBeNull();
+    expect(within(row("Busy parent")).getByLabelText("Working")).toBeDefined();
+  });
+});
+
+describe("dragging a subagent onto Recent", () => {
+  const undoRevision = "8ff71be2-27bb-405e-845d-51df379fc672";
+  const family = () => [
+    recent({ id: "parent", title: "Parent", isPinned: true }),
+    recent({ id: "child", title: "Child", parentThreadId: "parent" }),
+  ];
+  const openChild = () => {
+    fireEvent.click(within(row("Parent")).getByRole("button", { name: /^1 child thread/ }));
+    return screen.getByRole("link", { name: /Open child thread: Child/ });
+  };
+  const armed = () => document.querySelectorAll('[data-nest-drop-target="true"]');
+
+  it("detaches it without an order or a pin, and Undo restores the parent", async () => {
+    const setThreadParent = vi.fn(() => ({ ok: true as const, undoRevision }));
+    const undoThreadMove = vi.fn(() => ({ ok: true as const }));
+    const rendered = await renderInbox([...family(), recent({ id: "other", title: "Other" })], {
+      rpc: { setThreadParent, undoThreadMove },
+    });
+    const { drop } = startDrag(openChild(), heading("Recent"));
+    expect([...armed()]).toEqual([heading("Recent")]);
+    expect(setThreadParent).not.toHaveBeenCalled();
+    drop();
+
+    await waitFor(() =>
+      expect(setThreadParent.mock.calls).toEqual([
+        [{ threadId: "child", parentThreadId: null, expectedParentId: "parent" }],
+      ]),
+    );
+    expect(armed()).toHaveLength(0);
+    if (!expanded("Recent")) toggle("Recent");
+    expect(titles("Recent").sort()).toEqual(["Child", "Other"]);
+    expect(titles("Pinned")).toEqual(["Parent"]);
+    expect(rendered.rpcCalls.filter(({ method }) => /reorder|^pin/i.test(method))).toEqual([]);
+
+    await waitFor(() =>
+      expect(toastMocks.success).toHaveBeenCalledWith(
+        "Moved to top level",
+        expect.objectContaining({ action: expect.objectContaining({ label: "Undo", onClick: expect.any(Function) }) }),
+      ),
+    );
+    const { action } = toastMocks.success.mock.calls.at(-1)?.[1] as { action: { onClick: () => void } };
+    action.onClick();
+    await waitFor(() => expect(undoThreadMove).toHaveBeenCalledWith({ threadId: "child", revision: undoRevision }));
+    await waitFor(() => expect(titles("Recent")).toEqual(["Other"]));
+  });
+
+  it("offers an empty Recent only while a subagent is dragged, and Escape changes nothing", async () => {
+    const setThreadParent = vi.fn(() => ({ ok: true as const, undoRevision }));
+    await renderInbox(family(), { rpc: { setThreadParent } });
+    const child = openChild();
+    expect(screen.queryByRole("region", { name: "Recent" })).toBeNull();
+
+    startDrag(child, document.body);
+    vi.mocked(document.elementFromPoint).mockReturnValue(heading("Recent"));
+    fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: 60, pointerId: 1 });
+    expect([...armed()]).toEqual([heading("Recent")]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 60, pointerId: 1 });
+    expect(screen.queryByRole("region", { name: "Recent" })).toBeNull();
+    expect(setThreadParent).not.toHaveBeenCalled();
+
+    const again = startDrag(child, document.body);
+    vi.mocked(document.elementFromPoint).mockReturnValue(heading("Recent"));
+    again.drop();
+    await waitFor(() => expect(setThreadParent).toHaveBeenCalledTimes(1));
+    toggle("Recent");
+    expect(titles("Recent")).toEqual(["Child"]);
+  });
+
+  it("does nothing on another heading, or for a thread that has no parent", async () => {
+    const setThreadParent = vi.fn(() => ({ ok: true as const, undoRevision }));
+    await renderInbox([...family(), recent({ id: "busy", title: "Busy", ...working })], { rpc: { setThreadParent } });
+    const child = openChild();
+
+    for (const name of ["Pinned", "Background"]) {
+      const { drop } = startDrag(child, heading(name));
+      expect(armed()).toHaveLength(0);
+      drop();
+    }
+    startDrag(screen.getByRole("link", { name: "Parent" }), document.body);
+    expect(screen.queryByRole("region", { name: "Recent" })).toBeNull();
+    fireEvent.pointerUp(window, { clientX: 20, clientY: 30, pointerId: 1 });
+    expect(setThreadParent).not.toHaveBeenCalled();
   });
 });
 
