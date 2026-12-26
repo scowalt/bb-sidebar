@@ -113,7 +113,7 @@ describe("Inbox groups", () => {
       ["Child send", "Atlas · Subagent send failed"],
       ["Own failure", "Atlas · Thread failed"],
     ] as const) {
-      expect(within(row(title)).getByText(reason)).toBeDefined();
+      expect(row(title).textContent).toContain(reason);
       expect(childList(title)).toBeNull();
     }
   });
@@ -145,7 +145,7 @@ describe("Inbox groups", () => {
     await waitFor(() => expect(heading("Later & settled").textContent).toBe("Later & settled4"));
 
     expect(titles("Open thread")).toEqual(["Open one"]);
-    expect(within(row("Open one")).getByText("Atlas · Working")).toBeDefined();
+    expect(row("Open one").textContent).toContain("Atlas · Working");
     expect(titles("Pinned")).toEqual(["Pinned one"]);
     expect([expanded("Open thread"), expanded("Pinned")]).toEqual([true, true]);
     expect([expanded("Background"), expanded("Recent"), expanded("Later & settled")]).toEqual([false, false, false]);
@@ -199,7 +199,7 @@ describe("Inbox groups", () => {
     });
 
     const open = await screen.findByRole("region", { name: "Open thread" });
-    await within(open).findByText("Atlas · Settled");
+    await waitFor(() => expect(open.textContent).toContain("Atlas · Settled"));
     expect(within(open).getByRole("button", { name: "Un-settle thread" })).toBeDefined();
     expect(screen.queryByRole("region", { name: "Later & settled" })).toBeNull();
   });
@@ -361,6 +361,19 @@ describe("Inbox search", () => {
     search("nothing like this");
     expect(results()).toEqual([]);
     expect(screen.getByText("No matches. Try another thread or project.")).toBeDefined();
+  });
+
+  it("shows a result's title before its project, for live and shelved threads", async () => {
+    await renderInbox(threads(), { rows: rows() });
+    await screen.findByRole("region", { name: "Later & settled" });
+
+    for (const [query, link, title, project] of [
+      ["pricing", "Pricing page", "Pricing page", "Beacon"],
+      ["cleanup", "Atlas · Old cleanup", "Old cleanup", "Atlas"],
+    ] as const) {
+      search(query);
+      expect(row(link).textContent).toMatch(new RegExp(`${title}.*${project}`));
+    }
   });
 
   it("finds waiting sends by status even when a pinned or open row shows something else", async () => {

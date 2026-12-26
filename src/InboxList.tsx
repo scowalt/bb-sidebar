@@ -124,11 +124,8 @@ export function InboxList({
           shelf={shelf}
           now={now}
           childrenExpanded={expandedChildParentIds.has(thread.id)}
-          detail={
-            !showProject && row.group === "current"
-              ? [projectNameById.get(thread.projectId), INBOX_GROUP_LABELS[shelf]].filter(Boolean).join(" · ")
-              : undefined
-          }
+          detail={!showProject && row.group === "current" ? INBOX_GROUP_LABELS[shelf] : undefined}
+          projectAfterTitle={showProject}
         />
       );
     }
@@ -239,7 +236,7 @@ export function InboxList({
                   count={groups[group].length}
                   {...disclosure(group)}
                 >
-                  {rowList(groups[group])}
+                  <div className="ml-2">{rowList(groups[group])}</div>
                 </InboxGroupSection>
               ))}
             </div>
@@ -358,7 +355,7 @@ function InboxGroupSection({
               name="ChevronDown"
               aria-hidden
               className={cn(
-                "size-3 text-muted-foreground/60 transition-transform duration-150 ease-out motion-reduce:transition-none",
+                "size-3 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none",
                 !open && "-rotate-90",
               )}
             />

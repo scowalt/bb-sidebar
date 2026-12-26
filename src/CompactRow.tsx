@@ -13,6 +13,7 @@ export function CompactRow({
   tone,
   showProject = true,
   projectIconOnly = false,
+  projectAfterTitle = false,
   projectName,
   projectIconUrl,
   projectColor,
@@ -37,6 +38,7 @@ export function CompactRow({
   tone: "normal" | "muted";
   showProject?: boolean;
   projectIconOnly?: boolean;
+  projectAfterTitle?: boolean;
   projectName: string | null;
   projectIconUrl: string;
   projectColor?: CSSProperties;
@@ -64,7 +66,23 @@ export function CompactRow({
 }) {
   const muted = tone === "muted";
   const twoLines = detail !== undefined;
-  const titleClass = cn("min-w-0 flex-1", twoLines ? "line-clamp-2 break-words" : "truncate");
+  const titleClass = cn(
+    "min-w-0",
+    projectAfterTitle && !isRenaming ? "max-w-full" : "flex-1",
+    twoLines ? "line-clamp-2 break-words" : "truncate",
+  );
+  const title = (
+    <InlineThreadTitle
+      thread={thread}
+      editing={isRenaming}
+      onEditingChange={onRenamingChange}
+      className={
+        muted
+          ? cn(titleClass, isActive ? "text-foreground" : "text-foreground/80 group-hover/slim:text-foreground")
+          : cn(titleClass, "text-foreground", thread.isUnread && "font-medium")
+      }
+    />
+  );
   const titleLine = (
     <span
       data-settle-fade=""
@@ -76,7 +94,7 @@ export function CompactRow({
         muted && "group-hover/slim:text-foreground",
       )}
     >
-      {showProject && projectName && !isRenaming ? (
+      {showProject && projectName && !isRenaming && !projectAfterTitle ? (
         <>
           <ProjectFavicon projectId={thread.projectId} src={projectIconUrl} name={projectName} className="size-3" />
           <span
@@ -111,16 +129,29 @@ export function CompactRow({
           ) : null}
         </>
       ) : null}
-      <InlineThreadTitle
-        thread={thread}
-        editing={isRenaming}
-        onEditingChange={onRenamingChange}
-        className={
-          muted
-            ? cn(titleClass, isActive ? "text-foreground" : "text-foreground/80 group-hover/slim:text-foreground")
-            : cn(titleClass, "text-foreground", thread.isUnread && "font-medium")
-        }
-      />
+      {projectAfterTitle && projectName ? (
+        <>
+          {!isRenaming ? (
+            <ProjectFavicon projectId={thread.projectId} src={projectIconUrl} name={projectName} className="size-3" />
+          ) : null}
+          <span className={cn("flex min-w-0 flex-1", !isRenaming && "h-[1lh] flex-wrap gap-x-2 overflow-hidden")}>
+            {title}
+            {!isRenaming ? (
+              <span
+                style={projectColor}
+                className={cn(
+                  "ml-auto whitespace-nowrap",
+                  projectColor ? "bb-sidebar-project-name" : "text-muted-foreground",
+                )}
+              >
+                {projectName}
+              </span>
+            ) : null}
+          </span>
+        </>
+      ) : (
+        title
+      )}
     </span>
   );
   return (
@@ -173,15 +204,26 @@ export function CompactRow({
       ) : null}
       {twoLines ? (
         <span className="pointer-events-none relative flex min-w-0 flex-1 flex-col">
-          {titleLine}
-          <span data-settle-fade="" className="truncate text-xs font-normal text-muted-foreground">
-            {detail}
+          <span className="flex min-w-0 items-start gap-2">
+            {titleLine}
+            {trailing}
+          </span>
+          <span data-settle-fade="" className="flex min-w-0 text-xs font-normal text-muted-foreground">
+            {projectName ? (
+              <>
+                <span className="min-w-0 max-w-max grow basis-0 truncate">{projectName}</span>
+                <span className="shrink-0 whitespace-pre"> · </span>
+              </>
+            ) : null}
+            <span className="min-w-0 truncate">{detail}</span>
           </span>
         </span>
       ) : (
-        titleLine
+        <>
+          {titleLine}
+          {trailing}
+        </>
       )}
-      {trailing}
       {rail}
     </div>
   );

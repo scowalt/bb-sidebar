@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import type { useSidebarThreadShortcut, PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { ShortcutHint } from "./bb-sdk";
 import { Icon } from "./components/Icon";
-import { useInboxEnvironment } from "./InboxContext";
 import { inboxAlertLabel, type InboxRow } from "./inbox-groups";
 import { cn } from "./lib/utils";
 import { RateLimitRecovery } from "./RateLimitRecovery";
@@ -36,9 +35,7 @@ function useInboxStatusText(row: InboxRow): string {
 }
 
 export function InboxRowDetail({ row }: { row: InboxRow }) {
-  const { projectNameById } = useInboxEnvironment();
-  const status = useInboxStatusText(row);
-  return <>{[projectNameById.get(row.thread.projectId), status].filter(Boolean).join(" · ")}</>;
+  return <>{useInboxStatusText(row)}</>;
 }
 
 export function InboxRowIcon({ row, thread }: { row: InboxRow; thread: PluginSidebarThread }) {

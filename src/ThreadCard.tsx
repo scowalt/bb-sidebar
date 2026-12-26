@@ -243,6 +243,7 @@ export function ThreadCard({
               tone="normal"
               showProject={showProject}
               projectIconOnly={projectIconOnly}
+              projectAfterTitle={inbox !== undefined && showProject}
               projectName={projectName}
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
