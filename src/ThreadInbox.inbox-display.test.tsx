@@ -1,6 +1,6 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { PluginSdkApp, PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import {
   inbox,
   listedChild,
@@ -451,7 +451,7 @@ describe("dragging a subagent onto Recent", () => {
     recent({ id: "child", title: "Child", parentThreadId: "parent" }),
   ];
   const openChild = () => {
-    fireEvent.click(within(row("Parent")).getByRole("button", { name: /^1 child thread/ }));
+    fireEvent.click(within(row("Parent")).getByRole("button", { name: /^\d+ child thread/ }));
     return screen.getByRole("link", { name: /Open child thread: Child/ });
   };
   const armed = () => document.querySelectorAll('[data-nest-drop-target="true"]');
@@ -539,12 +539,9 @@ describe("dragging a subagent onto Recent", () => {
     async function dragToRecent(initial: PluginSidebarThread[]) {
       setThreadParent.mockClear();
       let threads = initial;
-      const { pluginSdkApp } = (globalThis as typeof globalThis & { __bbPluginRuntime: { pluginSdkApp: PluginSdkApp } })
-        .__bbPluginRuntime;
-      const useSnapshot = pluginSdkApp.experimental_useSidebarThreads;
-      const snapshot = vi
-        .spyOn(pluginSdkApp, "experimental_useSidebarThreads")
-        .mockImplementation(() => ({ ...useSnapshot(), threads }));
+      const sdk = await import("./bb-sdk");
+      const useSnapshot = sdk.useSidebarThreads;
+      const snapshot = vi.spyOn(sdk, "useSidebarThreads").mockImplementation(() => ({ ...useSnapshot(), threads }));
       onTestFinished(() => snapshot.mockRestore());
       const rendered = await renderInbox(initial, { rpc: { setThreadParent } });
       if (!screen.queryByRole("link", { name: "Parent" }))
@@ -605,6 +602,38 @@ describe("dragging a subagent onto Recent", () => {
           [{ threadId: "child", parentThreadId: null, expectedParentId: "parent" }],
         ]),
       );
+    });
+
+    it("still detaches under a still pointer when a sibling arrives, then shows the sibling", async () => {
+      const initial = family();
+      const { drop, update } = await dragToRecent(initial);
+      update([...initial, recent({ id: "sibling", title: "Sibling", parentThreadId: "parent" })]);
+      expect([...armed()]).toEqual([heading("Recent")]);
+      drop();
+
+      expect(within(childList("Parent")!).getByText("Sibling")).toBeDefined();
+      await waitFor(() =>
+        expect(setThreadParent.mock.calls).toEqual([
+          [{ threadId: "child", parentThreadId: null, expectedParentId: "parent" }],
+        ]),
+      );
+    });
+
+    it("removes a sibling immediately but waits until Escape to show a new sibling's question", async () => {
+      const initial = family();
+      const old = recent({ id: "old", title: "Old", parentThreadId: "parent" });
+      const next = recent({ id: "new", title: "New", parentThreadId: "parent", hasPendingInteraction: true });
+      const { drop, update } = await dragToRecent([...initial, old]);
+      expect(within(childList("Parent")!).getByText("Old")).toBeDefined();
+      update([...initial, next]);
+      expect(within(childList("Parent")!).queryByText("Old")).toBeNull();
+      expect(within(childList("Parent")!).queryByText("New")).toBeNull();
+      fireEvent.keyDown(window, { key: "Escape" });
+
+      expect(titles("Needs you")).toEqual(["Parent"]);
+      expect(within(childList("Parent")!).getByText("New")).toBeDefined();
+      drop();
+      expect(setThreadParent).not.toHaveBeenCalled();
     });
 
     it("shows the new work as soon as Escape cancels, and changes nothing", async () => {
