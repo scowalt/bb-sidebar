@@ -13,6 +13,7 @@ import {
 } from "./inbox-groups";
 import { sortActiveThreads, type ActiveSortMode } from "./inbox-layout";
 import { matchesInboxSearch } from "./InboxSearch";
+import { useDragReparent } from "./DragReparentContext";
 import type { createInboxThreadRenderer } from "./InboxThreadRenderer";
 import { cn } from "./lib/utils";
 import { TRAILING_GLYPH_BOX_CLASS, useWorkingForDisplay } from "./StatusSlot";
@@ -59,6 +60,7 @@ export function InboxList({
   const { childrenByParentId, projectNameById, lifecycle } = useInboxEnvironment();
   const { now: clockNow } = useInboxActivity();
   const { setSettledLimit, onNavigate } = useInboxActions();
+  const draggingSubagent = useDragReparent()?.reparentDrag?.hasParent;
   const isWorking = useWorkingForDisplay();
   const rowStatuses = useSidebarThreadRowStatuses();
   const [openSections, setOpenSections] = useState(() => new Set(INITIALLY_OPEN));
@@ -218,7 +220,7 @@ export function InboxList({
       >
         {rowList(groups.pinned)}
       </InboxGroupSection>
-      {backgroundCount + groups.recent.length + laterCount > 0 ? (
+      {backgroundCount + groups.recent.length + laterCount > 0 || draggingSubagent ? (
         <div className="mt-3 border-t border-sidebar-border pt-1">
           <InboxGroupSection
             label="Background"
@@ -246,6 +248,7 @@ export function InboxList({
             icon="History"
             level="lower"
             count={groups.recent.length}
+            detachesSubagents
             hasNews={hasNews(groups.recent)}
             {...disclosure("recent")}
           >
@@ -308,6 +311,7 @@ function InboxGroupSection({
   className,
   action,
   showCount = level !== "top",
+  detachesSubagents = false,
   children,
 }: {
   label: string;
@@ -320,9 +324,11 @@ function InboxGroupSection({
   className?: string;
   action?: ReactNode;
   showCount?: boolean;
+  detachesSubagents?: boolean;
   children: ReactNode;
 }) {
-  if (count === 0) return null;
+  const drag = useDragReparent()?.reparentDrag;
+  if (count === 0 && !(detachesSubagents && drag?.hasParent)) return null;
   const counted = showCount || !open;
   return (
     <section aria-label={label}>
@@ -331,6 +337,8 @@ function InboxGroupSection({
           type="button"
           aria-expanded={open}
           onClick={onToggle}
+          data-unparent-shelf={detachesSubagents ? "active" : undefined}
+          data-nest-drop-target={detachesSubagents && drag?.unparentShelf === "active" ? "true" : undefined}
           className={cn(
             "flex w-full items-center gap-2 rounded-md px-2.5 text-left text-muted-foreground outline-none hover:bg-sidebar-accent/60 focus-visible:ring-1 focus-visible:ring-ring",
             HEADING_CLASS[level],

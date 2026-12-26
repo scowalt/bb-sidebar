@@ -27,9 +27,9 @@ export function hasInboxDetail(row: InboxRow, showProject: boolean): boolean {
 function useInboxStatusText(row: InboxRow): string {
   const thread = useThreadWithDraft(row.thread);
   const retry = useThreadRetry(row.thread);
-  if (row.alert) {
-    const retrying = row.alert.kind === "failed" && !row.alert.fromSubagent ? retryingStatus(thread, retry) : null;
-    return retrying?.label ?? inboxAlertLabel(row.alert);
+  if (row.problem) {
+    const retrying = row.problem.kind === "failed" && !row.problem.fromSubagent ? retryingStatus(thread, retry) : null;
+    return retrying?.label ?? inboxAlertLabel(row.problem);
   }
   return threadShortStatus(thread, retry)?.label ?? (row.busy ? "Working" : "Idle");
 }
@@ -42,8 +42,8 @@ export function InboxRowIcon({ row, thread }: { row: InboxRow; thread: PluginSid
   const shown = useThreadWithDraft(thread);
   const rowStatus = useThreadRowStatus(thread);
   const statusText = useInboxStatusText(row);
-  if (row.alert) {
-    const question = row.alert.kind === "question";
+  if (row.problem) {
+    const question = row.problem.kind === "question";
     return (
       <Icon
         name={question ? "CircleQuestion" : "CircleX"}

@@ -59,7 +59,8 @@ export function matchesInboxSearch(
     SECTION_OF[row.group],
     INBOX_GROUP_LABELS[row.group],
     row.shelf === "inbox" || row.shelf === "working" ? undefined : INBOX_GROUP_LABELS[row.shelf],
-    row.alert ? inboxAlertLabel(row.alert) : undefined,
+    row.problem ? inboxAlertLabel(row.problem) : undefined,
+    row.thread.status === "error" ? inboxAlertLabel({ kind: "failed", fromSubagent: false }) : undefined,
     row.busy ? "Working" : undefined,
     woke ? "Woke" : undefined,
     ...members.flatMap((thread) => [

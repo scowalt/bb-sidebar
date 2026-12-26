@@ -27,7 +27,7 @@ export interface InboxEntry {
 
 export interface InboxRow extends InboxEntry {
   group: InboxGroup;
-  alert: InboxAlert | null;
+  problem: InboxAlert | null;
   busy: boolean;
 }
 
@@ -106,6 +106,8 @@ export function layoutInbox(
     const descendants = childSubtree(childrenByParent.get(thread.id) ?? [], childrenByParent);
     const alert = live ? treeAlert(thread, descendants) : null;
     const busy = live && !alert && isBusy(thread);
+    const readFailure = thread.status === "error" && !busy && thread.queuedWork !== "waiting";
+    const problem = alert ?? (readFailure ? { kind: "failed", fromSubagent: false } : null);
     let group: InboxGroup;
     if (alert) group = "attention";
     else if (held?.threadId === thread.id) group = held.group;
@@ -116,7 +118,7 @@ export function layoutInbox(
     else if (busy) group = "working";
     else if (descendants.some((child) => child.queuedWork === "waiting")) group = "queued";
     else group = shelf === "inactive" ? "inactive" : "recent";
-    groups[group].push({ shelf, thread, group, alert, busy });
+    groups[group].push({ shelf, thread, group, problem, busy });
   }
   return groups;
 }
