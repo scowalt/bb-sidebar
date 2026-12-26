@@ -94,7 +94,7 @@ export function InboxList({
     parked.threads,
     settled.threads,
   ]);
-  const groups = useMemo(
+  const liveGroups = useMemo(
     () =>
       layoutInbox(entries, {
         selectedId,
@@ -105,7 +105,20 @@ export function InboxList({
       }),
     [entries, selectedId, held, childrenByParentId, isWorking],
   );
-  const now = useMemo(() => Date.now(), [clockNow, groups]);
+  const [dragStartGroups, setDragStartGroups] = useState<typeof liveGroups | null>(null);
+  if (draggingSubagent && !dragStartGroups) setDragStartGroups(liveGroups);
+  if (!draggingSubagent && dragStartGroups) setDragStartGroups(null);
+  const groups = useMemo(() => {
+    if (!draggingSubagent || !dragStartGroups) return liveGroups;
+    const listed = new Set(entries.map(({ thread }) => thread.id));
+    return Object.fromEntries(
+      Object.entries(dragStartGroups).map(([group, rows]) => [
+        group,
+        rows.filter(({ thread }) => listed.has(thread.id)),
+      ]),
+    ) as typeof liveGroups;
+  }, [draggingSubagent, dragStartGroups, liveGroups, entries]);
+  const now = useMemo(() => Date.now(), [clockNow, liveGroups]);
 
   const searched = query?.trim() ? query : null;
   const [resultPage, setResultPage] = useState({ query: searched, limit: RESULT_PAGE_SIZE });
@@ -144,7 +157,7 @@ export function InboxList({
   );
 
   if (searched !== null) {
-    const results = Object.values(groups)
+    const results = Object.values(liveGroups)
       .flat()
       .filter((row) =>
         matchesInboxSearch(row, searched, {
