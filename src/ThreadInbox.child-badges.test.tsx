@@ -143,7 +143,8 @@ describe("ThreadInbox", () => {
     expect(badge.getAttribute("data-child-status")).toBe("working");
     expect(badge.className).toContain("bg-[color:var(--bb-sidebar-badge-working-bg)]");
     expect(badge.querySelector('[data-icon="Working"]')).not.toBeNull();
-    expect(screen.getByRole("list", { name: "Child threads" })).toBeDefined();
+    expect(screen.queryByRole("list", { name: "Child threads" })).toBeNull();
+    fireEvent.click(badge);
     expect(screen.getByText("Working child")).toBeDefined();
   });
 

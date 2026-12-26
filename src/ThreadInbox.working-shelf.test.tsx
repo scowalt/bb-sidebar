@@ -247,7 +247,31 @@ describe("parking threads", () => {
     expect(screen.queryByText("Child work")).toBeNull();
     fireEvent.click(toggle);
     expect(await screen.findByText("Child work")).toBeDefined();
-    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: /1 child thread, 1 working/ }));
+    expect(screen.queryByText("Child work")).toBeNull();
+  });
+
+  it("keeps unread updates under a compact parent without showing its running child", async () => {
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent work" }),
+        thread({ id: "busy", parentThreadId: "parent", title: "Child work", indicator: "runtime" }),
+        listedChild({ id: "finished", title: "Review complete", status: "idle", isUnread: true }),
+      ],
+      rpc: {
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          threadDisplay: "compact-working",
+          compactWorkingThreads: true,
+          showRunningChildrenWhenCollapsed: true,
+        }),
+      },
+    });
+    await waitFor(() => {
+      const parent = screen.getByRole("link", { name: "Parent work" });
+      expect(parent.closest("[data-parent-card]")?.classList.contains("h-8")).toBe(true);
+    });
+    expect(screen.getByText("Review complete")).toBeDefined();
     expect(screen.queryByText("Child work")).toBeNull();
   });
 

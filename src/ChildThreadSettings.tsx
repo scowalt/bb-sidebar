@@ -26,7 +26,7 @@ export function ChildThreadSettings({ draft, update, status }: SettingsDraftSect
     <SettingsSection title="Child threads" status={status}>
       <SwitchRow
         title="Show children that need attention"
-        description="Keep children with a status visible while their list is collapsed."
+        description="Keep failures, requests for input and unread updates visible when collapsed."
         checked={draft.showRunningChildrenWhenCollapsed}
         onChange={(checked) => update("showRunningChildrenWhenCollapsed", checked)}
       />

@@ -20,7 +20,7 @@ describe("four-level sidebar hierarchy", () => {
     ["a failed turn", { status: "error" }, "failed", ", 1 failed"],
     ["runtime", { indicator: "runtime" }, "working", ", 1 working"],
   ] as const)("retains full active/attention path for %s", (_name, deepFields, status, phrase) => {
-    const active = status === null;
+    const active = status === null || status === "working";
     const rendered = renderSlot(
       inbox,
       { ...listProps, activeThreadId: active ? "deep" : null },
