@@ -226,34 +226,30 @@ describe("parking threads", () => {
     },
   );
 
-  it.each([false, true])(
-    "keeps a compact row's working children folded until expanded (compact %s)",
-    async (compactWorkingThreads) => {
-      renderReadyInbox({
-        threads: [
-          thread({ id: "parent", title: "Parent work", indicator: "runtime" }),
-          thread({ id: "child", parentThreadId: "parent", title: "Child work", indicator: "runtime" }),
-        ],
-        rpc: {
-          getSidebarSettings: () => ({
-            ...defaultSidebarSettings,
-            inactiveThreadsEnabled: false,
-            showRunningChildrenWhenCollapsed: true,
-            threadDisplay: compactWorkingThreads ? "compact-working" : "full",
-            compactWorkingThreads,
-          }),
-        },
-      });
-      await screen.findByRole("link", { name: "Parent work" });
-      // The full card surfaces a working child; the one-line row does not.
-      await waitFor(() => expect(screen.queryByText("Child work") === null).toBe(compactWorkingThreads));
-
-      if (compactWorkingThreads) {
-        fireEvent.click(screen.getByRole("button", { name: /1 child thread/ }));
-        expect(await screen.findByText("Child work")).toBeDefined();
-      }
-    },
-  );
+  it.each([false, true])("keeps working children folded until expanded (compact %s)", async (compactWorkingThreads) => {
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent work", indicator: "runtime" }),
+        thread({ id: "child", parentThreadId: "parent", title: "Child work", indicator: "runtime" }),
+      ],
+      rpc: {
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          inactiveThreadsEnabled: false,
+          showRunningChildrenWhenCollapsed: true,
+          threadDisplay: compactWorkingThreads ? "compact-working" : "full",
+          compactWorkingThreads,
+        }),
+      },
+    });
+    await screen.findByRole("link", { name: "Parent work" });
+    const toggle = screen.getByRole("button", { name: /1 child thread, 1 working/ });
+    expect(screen.queryByText("Child work")).toBeNull();
+    fireEvent.click(toggle);
+    expect(await screen.findByText("Child work")).toBeDefined();
+    fireEvent.click(toggle);
+    expect(screen.queryByText("Child work")).toBeNull();
+  });
 
   it("keeps a row compact until its children and agents are done", async () => {
     renderReadyInbox({
