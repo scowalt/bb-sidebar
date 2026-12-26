@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
+import type { PluginSdkApp, PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import {
   inbox,
   listedChild,
@@ -527,6 +527,110 @@ describe("dragging a subagent onto Recent", () => {
     expect(screen.queryByRole("region", { name: "Recent" })).toBeNull();
     fireEvent.pointerUp(window, { clientX: 20, clientY: 30, pointerId: 1 });
     expect(setThreadParent).not.toHaveBeenCalled();
+  });
+
+  describe("while other threads start, finish or go", () => {
+    const setThreadParent = vi.fn(() => ({ ok: true as const, undoRevision }));
+    const quietParent = recent({ id: "parent", title: "Parent" });
+    const child = recent({ id: "child", title: "Child", parentThreadId: "parent" });
+    const other = recent({ id: "other", title: "Other" });
+    const pin = recent({ id: "pin", title: "Pin", isPinned: true });
+
+    async function dragToRecent(initial: PluginSidebarThread[]) {
+      setThreadParent.mockClear();
+      let threads = initial;
+      const { pluginSdkApp } = (globalThis as typeof globalThis & { __bbPluginRuntime: { pluginSdkApp: PluginSdkApp } })
+        .__bbPluginRuntime;
+      const useSnapshot = pluginSdkApp.experimental_useSidebarThreads;
+      const snapshot = vi
+        .spyOn(pluginSdkApp, "experimental_useSidebarThreads")
+        .mockImplementation(() => ({ ...useSnapshot(), threads }));
+      onTestFinished(() => snapshot.mockRestore());
+      const rendered = await renderInbox(initial, { rpc: { setThreadParent } });
+      if (!screen.queryByRole("link", { name: "Parent" }))
+        toggle(screen.queryByRole("region", { name: "Recent" }) ? "Recent" : "Background");
+      const { drop } = startDrag(openChild(), document.body);
+      const lines = () => [...document.querySelectorAll("section > div > button, section li")];
+      const pointerLine = lines().indexOf(heading("Recent"));
+      vi.mocked(document.elementFromPoint).mockImplementation(() => lines()[pointerLine] ?? null);
+      fireEvent.pointerMove(window, { buttons: 1, clientX: 20, clientY: 30, pointerId: 1 });
+      expect([...armed()]).toEqual([heading("Recent")]);
+      const List = inbox.component;
+      return {
+        drop,
+        update(next: PluginSidebarThread[]) {
+          threads = next;
+          rendered.rerender(<List {...listProps} />);
+        },
+      };
+    }
+
+    it.each([
+      [
+        "another thread starts",
+        [quietParent, child, other],
+        [quietParent, child, { ...other, ...working }],
+        "Working1",
+      ],
+      [
+        "its parent starts and leaves Recent empty",
+        [quietParent, child],
+        [{ ...quietParent, ...working }, child],
+        "Working1",
+      ],
+      [
+        "the last working thread finishes",
+        [{ ...quietParent, isPinned: true }, child, { ...other, ...working }],
+        [{ ...quietParent, isPinned: true }, child, other],
+        null,
+      ],
+      [
+        "its working parent finishes into an empty Recent",
+        [{ ...quietParent, ...working }, child],
+        [quietParent, child],
+        null,
+      ],
+    ] as const)("still detaches under a still pointer when %s", async (_event, before, after, workingHeading) => {
+      const { drop, update } = await dragToRecent([...before]);
+      update([...after]);
+      expect([...armed()]).toEqual([heading("Recent")]);
+      drop();
+
+      if (workingHeading) {
+        if (!expanded("Background")) toggle("Background");
+        expect(heading("Working").textContent).toBe(workingHeading);
+      } else expect(screen.queryByRole("region", { name: "Background" })).toBeNull();
+      await waitFor(() =>
+        expect(setThreadParent.mock.calls).toEqual([
+          [{ threadId: "child", parentThreadId: null, expectedParentId: "parent" }],
+        ]),
+      );
+    });
+
+    it("shows the new work as soon as Escape cancels, and changes nothing", async () => {
+      const { drop, update } = await dragToRecent([quietParent, child, other]);
+      update([quietParent, child, { ...other, ...working }]);
+      expect(screen.queryByRole("region", { name: "Background" })).toBeNull();
+      fireEvent.keyDown(window, { key: "Escape" });
+
+      toggle("Background");
+      expect(titles("Working")).toEqual(["Other"]);
+      expect(titles("Recent")).toEqual(["Parent"]);
+      drop();
+      expect(setThreadParent).not.toHaveBeenCalled();
+    });
+
+    it("drops a removed thread at once, and ends the drag when the subagent itself is removed", async () => {
+      const { drop, update } = await dragToRecent([pin, quietParent, child, other]);
+      update([pin, quietParent, child]);
+      expect(titles("Recent")).toEqual(["Parent"]);
+      update([pin, { ...quietParent, ...working }]);
+
+      expect(armed()).toHaveLength(0);
+      expect(heading("Background").textContent).toBe("Background1");
+      drop();
+      expect(setThreadParent).not.toHaveBeenCalled();
+    });
   });
 });
 
