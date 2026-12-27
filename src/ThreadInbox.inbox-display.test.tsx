@@ -93,8 +93,8 @@ const results = () =>
     : [];
 
 describe("Inbox groups", () => {
-  it("puts questions and failures on a root or its subagents under Needs you, once each", async () => {
-    await renderInbox([
+  it("puts questions and failures under Needs you even when child alerts are hidden", async () => {
+    const threads = [
       recent({ id: "asks", title: "Own question", hasPendingInteraction: true, ...working }),
       recent({ id: "asks-below", title: "Child question", ...working }),
       recent({ id: "c1", title: "Asking child", parentThreadId: "asks-below", hasPendingInteraction: true }),
@@ -105,7 +105,8 @@ describe("Inbox groups", () => {
       recent({ id: "c3", title: "Unsent child", parentThreadId: "send-below", queuedWork: "failed" }),
       recent({ id: "failed", title: "Own failure", ...unreadFailure }),
       recent({ id: "quiet", title: "Quiet pin", isPinned: true }),
-    ]);
+    ];
+    await renderInbox(threads, { settings: { showRunningChildrenWhenCollapsed: false } });
 
     expect(titles("Needs you").sort()).toEqual([
       "Child question",
