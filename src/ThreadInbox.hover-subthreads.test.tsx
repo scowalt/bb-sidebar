@@ -117,7 +117,7 @@ it("binds collapsed-visible sidebar descendants without enabling parent reorder"
   const threads = [
     thread({ id: "parent", title: "Parent", isPinned: true }),
     thread({ id: "child", title: "Child", parentThreadId: "parent", indicator: "runtime" }),
-    thread({ id: "grandchild", title: "Grandchild", parentThreadId: "child", indicator: "runtime" }),
+    thread({ id: "grandchild", title: "Grandchild", parentThreadId: "child", indicator: "waiting-for-input" }),
   ];
   const before = structuredClone(threads);
   const mutations: string[] = [];

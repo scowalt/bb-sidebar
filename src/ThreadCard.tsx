@@ -157,8 +157,6 @@ export function ThreadCard({
     setIsRenaming(editing);
     onRenamingChange?.(editing);
   };
-  // Collapsed cards leave their child rows behind the expansion badge.
-  const showChildrenWhenCollapsed = showRunningChildrenWhenCollapsed && !compact;
   const emphasis = isWoke ? "woke" : shown.isUnread ? "unread" : shown.indicator === "none" ? "read-idle" : "active";
   const { canArchive, canShelve, canSnooze, parkMenu } = useCardShelving(lifecycle, thread, parkThread);
   const showParkActions = !isWoke && canSnooze && (snoozePresets.length > 0 || canShelve);
@@ -488,7 +486,7 @@ export function ThreadCard({
               id={childListId}
               threads={childThreads}
               expanded={childrenExpanded}
-              showRunningChildrenWhenCollapsed={showChildrenWhenCollapsed}
+              showRunningChildrenWhenCollapsed={showRunningChildrenWhenCollapsed}
               parentProjectId={thread.projectId}
             />
           ) : null}
