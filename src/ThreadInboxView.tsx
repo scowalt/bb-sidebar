@@ -19,6 +19,8 @@ import type { MachineScopeApi } from "./useMachineScope";
 import type { ThreadReorderControls } from "./ThreadCard";
 import type { createInboxThreadRenderer } from "./InboxThreadRenderer";
 import { useInboxActions, useInboxEnvironment } from "./InboxContext";
+import { InboxList } from "./InboxList";
+import { InboxSearchButton, InboxSearchField, useInboxSearch } from "./InboxSearch";
 import { useDragReparent } from "./DragReparentContext";
 import { SCROLL_FADE_CLASS } from "./useScrollFade";
 import type { useInboxProjectGroups } from "./useInboxProjectGroups";
@@ -64,6 +66,7 @@ interface ThreadInboxViewProps {
   reorderControls: (key: string, shelf: "pinned" | "inbox", title: string) => ThreadReorderControls;
   sortedVisibleInbox: readonly PluginSidebarThread[];
   settledLimit: number;
+  activeListThreadId: string | null;
   dragOverlay?: ReactNode;
 }
 
@@ -86,10 +89,13 @@ export function ThreadInboxView({
   reorderControls,
   sortedVisibleInbox,
   settledLimit,
+  activeListThreadId,
   dragOverlay,
 }: ThreadInboxViewProps) {
   const { setExpandedShelves, setActiveSortMode, setSettledLimit, setScope } = useInboxActions();
-  const { projects } = useInboxEnvironment();
+  const { projects, sidebarSettings } = useInboxEnvironment();
+  const inboxDisplay = sidebarSettings?.threadDisplay === "inbox";
+  const search = useInboxSearch(inboxDisplay);
   const dragReparent = useDragReparent();
   const navigate = useBbNavigate();
   const pins = usePinnedProjects({ projects, status });
@@ -102,10 +108,24 @@ export function ThreadInboxView({
     <div
       data-bb-sidebar-root=""
       data-bb-sidebar-dragging={dragReparent?.isAnyDragActive ? "true" : undefined}
+      onKeyDown={search.onKeyDown}
       className="relative flex min-h-0 flex-1 flex-col"
     >
       {/* Project scope is plugin-owned; New thread lives in bb's chrome. */}
-      <ProjectScopeControls scope={scope} pins={pins} onToggleScope={toggleScope} machineFilter={machineFilter} />
+      <ProjectScopeControls
+        scope={scope}
+        pins={pins}
+        onToggleScope={toggleScope}
+        machineFilter={machineFilter}
+        action={
+          inboxDisplay ? (
+            <InboxSearchButton open={search.query !== null} onClick={search.toggle} buttonRef={search.buttonRef} />
+          ) : null
+        }
+      />
+      {search.query !== null ? (
+        <InboxSearchField query={search.query} onChange={search.setQuery} onClose={search.close} />
+      ) : null}
 
       <p role="status" aria-live="polite" className="sr-only">
         {reorderAnnouncement}
@@ -124,6 +144,16 @@ export function ThreadInboxView({
             <p role="status" className="px-2 py-6 text-center text-xs text-muted-foreground">
               Could not load threads.
             </p>
+          ) : inboxDisplay ? (
+            <InboxList
+              shelves={shelves}
+              selectedId={activeListThreadId}
+              activeSortMode={activeSortMode}
+              renderActiveThread={renderActiveThread}
+              query={search.query}
+              settledLimit={settledLimit}
+              expandedChildParentIds={expandedChildParentIds}
+            />
           ) : (
             <DockableShelves
               docked={dockShelvesEnabled}
