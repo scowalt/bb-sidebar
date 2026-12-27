@@ -132,7 +132,50 @@ describe("Inbox groups", () => {
     }
   });
 
-  it("splits the rest into Open thread, Pinned, Working, Queued, Recent and Later, hiding the lower ones", async () => {
+  it("puts Recent before Background in the list and in search results", async () => {
+    await renderInbox([
+      recent({ id: "busy", title: "Build app", ...working }),
+      recent({ id: "idle", title: "Build docs" }),
+    ]);
+
+    expect(screen.getAllByRole("region").map((section) => section.getAttribute("aria-label"))).toEqual([
+      "Recent",
+      "Background",
+    ]);
+    search("build");
+    expect(results()).toEqual(["Build docs", "Build app"]);
+  });
+
+  it("highlights the selected thread without moving rows or resetting scroll", async () => {
+    const rendered = await renderInbox([
+      recent({ id: "pin", title: "Pinned one", isPinned: true }),
+      recent({ id: "first", title: "First" }),
+      recent({ id: "second", title: "Second" }),
+      recent({ id: "busy", title: "Building", ...working }),
+      recent({ id: "wait", title: "Waiting", queuedWork: "waiting" }),
+    ]);
+    toggle("Recent");
+    toggle("Background");
+    toggle("Queued");
+    const scroller = region("Recent").closest("[data-list-motion-scroller]")!;
+    scroller.scrollTop = 120;
+    const order = () => rowLinks().map((link) => link.getAttribute("aria-label"));
+    const before = order();
+    const List = inbox.component;
+    for (const [activeThreadId, name] of [
+      ["second", "Second"],
+      ["busy", "Building"],
+      ["wait", "Waiting"],
+      ["pin", "Pinned one"],
+    ] as const) {
+      rendered.rerender(<List {...listProps} activeThreadId={activeThreadId} />);
+      expect(screen.getByRole("link", { current: "page" }).getAttribute("aria-label")).toBe(name);
+      expect(order()).toEqual(before);
+      expect(scroller.scrollTop).toBe(120);
+    }
+  });
+
+  it("keeps Pinned open and folds Recent, Background and Later even with a working thread selected", async () => {
     const tomorrow = Date.now() + 86_400_000;
     await renderInbox(
       [
@@ -158,17 +201,16 @@ describe("Inbox groups", () => {
     );
     await waitFor(() => expect(heading("Later & settled").textContent).toBe("Later & settled4"));
 
-    expect(titles("Open thread")).toEqual(["Open one"]);
-    expect(row("Open one").textContent).toContain("Atlas · Working");
     expect(titles("Pinned")).toEqual(["Pinned one"]);
-    expect([expanded("Open thread"), expanded("Pinned")]).toEqual([true, true]);
-    expect([expanded("Background"), expanded("Recent"), expanded("Later & settled")]).toEqual([false, false, false]);
-    expect(rowLinks()).toHaveLength(2);
+    expect(expanded("Pinned")).toBe(true);
+    expect([expanded("Recent"), expanded("Background"), expanded("Later & settled")]).toEqual([false, false, false]);
+    expect(rowLinks()).toHaveLength(1);
     expect(within(region("Recent")).getByRole("img", { name: "Unread" })).toBeDefined();
 
     toggle("Background");
     expect([expanded("Working"), expanded("Queued")]).toEqual([true, false]);
-    expect(titles("Working")).toEqual(["Busy one"]);
+    expect(titles("Working").sort()).toEqual(["Busy one", "Open one"]);
+    expect(within(region("Working")).getByRole("link", { name: "Open one", current: "page" })).toBeDefined();
     toggle("Queued");
     expect(titles("Queued")).toEqual(["Waiting one"]);
     toggle("Recent");
@@ -206,16 +248,18 @@ describe("Inbox groups", () => {
     expect(titles("Settled")).toEqual(["Atlas · Finished parent"]);
   });
 
-  it("shows an open settled thread as the open thread, with its way back", async () => {
+  it("keeps an open settled thread in Settled with its way back", async () => {
     await renderInbox([recent({ id: "done", title: "Settled and open" })], {
       activeThreadId: "done",
       rows: [shelfRow("done", { settledAt: AFTER_ACTIVITY() })],
     });
 
-    const open = await screen.findByRole("region", { name: "Open thread" });
-    await waitFor(() => expect(open.textContent).toContain("Atlas · Settled"));
-    expect(within(open).getByRole("button", { name: "Un-settle thread" })).toBeDefined();
-    expect(screen.queryByRole("region", { name: "Later & settled" })).toBeNull();
+    await screen.findByRole("region", { name: "Later & settled" });
+    toggle("Later & settled");
+    toggle("Settled");
+    const settled = within(region("Settled"));
+    expect(settled.getByRole("link", { name: "Atlas · Settled and open", current: "page" })).toBeDefined();
+    expect(settled.getByRole("button", { name: "Un-settle thread" })).toBeDefined();
   });
 
   it("pages the settled group like the classic shelf", async () => {
@@ -313,7 +357,8 @@ describe("Inbox groups", () => {
       { activeThreadId: "c1" },
     );
 
-    expect(titles("Open thread")).toEqual(["Parent of open"]);
+    toggle("Recent");
+    expect(titles("Recent")).toEqual(["Parent of open"]);
     const children = within(childList("Parent of open")!).getAllByRole("link");
     expect(children.map((link) => link.getAttribute("aria-current"))).toEqual(["page"]);
     expect(children[0]!.getAttribute("aria-label")).toContain("Open child");
@@ -325,8 +370,13 @@ describe("Inbox groups", () => {
       settings: { showRunningChildrenWhenCollapsed: false },
       rows: state === "settled" ? [shelfRow("parent", { settledAt: AFTER_ACTIVITY() })] : [],
     });
-    const open = within(region("Open thread"));
-    if (state === "settled") await open.findByRole("button", { name: "Un-settle thread" });
+    if (state === "settled") {
+      await screen.findByRole("region", { name: "Later & settled" });
+      toggle("Later & settled");
+      toggle("Settled");
+    } else toggle("Recent");
+    const open = within(region(state === "settled" ? "Settled" : "Recent"));
+    expect(open.queryByRole("list", { name: "Child threads" })).toBeNull();
     const badge = open.getByRole("button", { name: "1 child thread" });
     fireEvent.click(badge);
     expect(open.getByRole("link", { name: /Open child thread: Open child/, current: "page" })).toBeDefined();
@@ -343,6 +393,7 @@ describe("Inbox groups", () => {
       ],
       { activeThreadId: "grandchild", settings: { showRunningChildrenWhenCollapsed: false } },
     );
+    toggle("Recent");
     fireEvent.click(screen.getByRole("button", { name: "1 child thread" }));
     const disclosure = screen.getByRole("button", { name: "Show 1 grandchild thread for Child" });
     fireEvent.click(disclosure);
@@ -414,6 +465,7 @@ describe("Inbox groups", () => {
   it("opens a row's menu with the classic list's actions", async () => {
     await renderInbox([recent({ id: "open", title: "Menu row" })], { activeThreadId: "open" });
 
+    toggle("Recent");
     fireEvent.contextMenu(screen.getByRole("link", { name: "Menu row" }));
     const menu = await screen.findByRole("menu", { name: "Thread actions" });
     for (const item of ["Park thread", "Settle", "Archive", "Rename"])
@@ -436,7 +488,7 @@ describe("Inbox groups", () => {
       "Half typed",
     );
     fireEvent.keyDown(input, { key: "Escape" });
-    expect(titles("Open thread")).toEqual(["Renaming me"]);
+    expect(titles("Recent")).toEqual(["Renaming me"]);
   });
 });
 
@@ -445,7 +497,7 @@ describe("a failure already read", () => {
     listedChild(recent({ id: "build", title: "Broken build", ...overrides }));
   const readFailure = { status: "error", isUnread: false } as const;
 
-  it("leaves Needs you once opened, but stays marked as failed in Open thread, Recent and search", async () => {
+  it("leaves Needs you once read, but stays marked as failed in Recent and search until recovery", async () => {
     const threads = [listed({ status: "error", isUnread: true }), recent({ id: "other", title: "Other" })];
     const rendered = await renderInbox(threads);
     expect(titles("Needs you")).toEqual(["Broken build"]);
@@ -456,14 +508,14 @@ describe("a failure already read", () => {
       rendered.rerender(<List key={key} {...listProps} activeThreadId={activeThreadId} />);
     };
     show("open", listed(readFailure), "build");
-    await screen.findByRole("region", { name: "Open thread" });
-    expect(titles("Open thread")).toEqual(["Broken build"]);
-    expect(row("Broken build").textContent).toContain("Atlas · Thread failed");
+    await screen.findByRole("region", { name: "Recent" });
+    toggle("Recent");
+    expect(within(region("Recent")).getByRole("link", { name: "Broken build", current: "page" })).toBeDefined();
     expect(within(row("Broken build")).getByLabelText("Thread failed")).toBeDefined();
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
 
     show("left", listed(readFailure), "other");
-    await waitFor(() => expect(titles("Open thread")).toEqual(["Other"]));
+    await screen.findByRole("region", { name: "Recent" });
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
     expect(within(region("Recent")).queryByRole("img", { name: "Unread" })).toBeNull();
     toggle("Recent");
@@ -473,8 +525,9 @@ describe("a failure already read", () => {
     expect(within(row("Broken build")).getByLabelText("Thread failed")).toBeDefined();
 
     show("recovered", listed({ status: "idle" }), "build");
-    await waitFor(() => expect(titles("Open thread")).toEqual(["Broken build"]));
-    expect(row("Broken build").textContent).toContain("Atlas · Idle");
+    await screen.findByRole("region", { name: "Recent" });
+    toggle("Recent");
+    expect(within(region("Recent")).getByRole("link", { name: "Broken build", current: "page" })).toBeDefined();
     expect(within(row("Broken build")).queryByLabelText("Thread failed")).toBeNull();
     search("failed");
     expect(results()).toEqual([]);
@@ -501,16 +554,18 @@ describe("a failure already read", () => {
   it.each([
     ["a question", { hasPendingInteraction: true }, "Waiting for your answer", "Needs you"],
     ["a failed send", { queuedWork: "failed" }, "Send failed", "Needs you"],
-    ["a queued message", { queuedWork: "waiting" }, "Queued", "Open thread"],
+    ["a queued message", { queuedWork: "waiting" }, "Queued", "Queued"],
     [
       "background work",
       { activity: { workflows: 0, backgroundAgents: 0, backgroundCommands: 1, planMode: 0 } },
       "Command",
-      "Open thread",
+      "Working",
     ],
   ] as const)("lets %s speak first", async (_name, state, reason, group) => {
     await renderInbox([listed({ ...readFailure, ...state })], { activeThreadId: "build" });
 
+    if (group !== "Needs you") toggle("Background");
+    if (group === "Queued") toggle("Queued");
     expect(titles(group)).toEqual(["Broken build"]);
     expect(row("Broken build").textContent).toContain(`Atlas · ${reason}`);
     expect(within(row("Broken build")).queryByLabelText("Thread failed")).toBeNull();
@@ -531,6 +586,9 @@ describe("a failure already read", () => {
       },
     );
 
+    toggle("Background");
+    toggle("Queued");
+    expect(titles("Queued")).toEqual(["Broken build"]);
     await waitFor(() => expect(row("Broken build").textContent).toContain("Atlas · Retrying"));
     expect(within(row("Busy parent")).queryByLabelText("Thread failed")).toBeNull();
     expect(within(row("Busy parent")).getByLabelText("Working")).toBeDefined();
