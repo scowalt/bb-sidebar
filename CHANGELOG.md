@@ -4,6 +4,7 @@
 
 ### Changed
 
+- In Inbox, rows for working threads are shorter and unread dots are larger.
 - In Inbox, a small arrow beside each parent replaces the child count that appeared on hover. Click the arrow to show or hide child threads.
 - Inbox opens **Recent** by default above **Background**. Opening a thread highlights it in place instead of moving it to the top.
 - Inbox rows show the project icon or initials beside the title. Long titles wrap to a second line.
