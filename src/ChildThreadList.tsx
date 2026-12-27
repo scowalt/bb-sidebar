@@ -32,7 +32,7 @@ import { PullRequestRail } from "./PullRequestRail";
 import { useOnScreen } from "./useOnScreen";
 import {
   childStatusIndicator,
-  childStatusKind,
+  threadNewsKind,
   childStatusPhrase,
   childStatusSummary,
   childSubtree,
@@ -61,15 +61,8 @@ export function childThreadsByParent(
   return result;
 }
 
-/**
- * Whether a child earns a row while its section is collapsed: anything with
- * a status to report (failed, waiting on the user, finished but unread, or
- * still working). Read and idle children fold away; so does any indicator bb
- * ships later, until it is given a kind. This is the same set the collapsed
- * badge counts, so the rows and the badge never disagree.
- */
 function childNeedsAttention(thread: PluginSidebarThread, isWorking: ThreadWorking): boolean {
-  return childStatusKind(thread, isWorking) !== null;
+  return threadNewsKind(thread) !== null || (!thread.isHidden && thread.isUnread && !isWorking(thread));
 }
 
 /** Children retained while collapsed, including paths to visible descendants. */
@@ -183,11 +176,6 @@ type ChildThreadListProps = {
   id?: string;
   /** When false, only children on the path to the active descendant show. */
   expanded?: boolean;
-  /**
-   * While collapsed, also keep children with something to report: failed,
-   * waiting on the user, unread, or working. The setting keeps its original
-   * key; only its wording changed when it grew beyond running children.
-   */
   showRunningChildrenWhenCollapsed?: boolean;
   /** The project of the thread these children hang from. */
   parentProjectId?: string | null;
