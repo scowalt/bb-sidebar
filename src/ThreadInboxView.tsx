@@ -68,6 +68,7 @@ interface ThreadInboxViewProps {
   sortedVisibleInbox: readonly PluginSidebarThread[];
   settledLimit: number;
   activeListThreadId: string | null;
+  attentionParentIds: ReadonlySet<string>;
   dragOverlay?: ReactNode;
 }
 
@@ -91,6 +92,7 @@ export function ThreadInboxView({
   sortedVisibleInbox,
   settledLimit,
   activeListThreadId,
+  attentionParentIds,
   dragOverlay,
 }: ThreadInboxViewProps) {
   const { setExpandedShelves, setActiveView, setSettledLimit, setScope } = useInboxActions();
@@ -154,6 +156,7 @@ export function ThreadInboxView({
               query={search.query}
               settledLimit={settledLimit}
               expandedChildParentIds={expandedChildParentIds}
+              attentionParentIds={attentionParentIds}
             />
           ) : (
             <DockableShelves
