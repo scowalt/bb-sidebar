@@ -244,6 +244,65 @@ describe("Inbox groups", () => {
     expect(within(row("Back from a snooze")).getByRole("button", { name: "Dismiss Woke marker" })).toBeDefined();
   });
 
+  describe("a closed group with a subagent marked unread", () => {
+    const unread = { isUnread: true } as const;
+    const middle = listedChild({ id: "middle", title: "Middle child" });
+    const unreadDot = (name: string) => within(heading(name)).queryByRole("img", { name: "Unread" });
+
+    it.each([
+      ["Recent", "child", [listedChild({ id: "news", title: "Unread child", ...unread })]],
+      [
+        "Recent",
+        "grandchild",
+        [middle, listedChild({ id: "news", title: "Unread child", parentThreadId: "middle", ...unread })],
+      ],
+      ["Pinned", "child", [listedChild({ id: "news", title: "Unread child", ...unread })]],
+      [
+        "Pinned",
+        "grandchild",
+        [middle, listedChild({ id: "news", title: "Unread child", parentThreadId: "middle", ...unread })],
+      ],
+    ] as const)("marks %s for an unread %s while it is closed", async (group, _depth, children) => {
+      await renderInbox([recent({ id: "parent", title: "Parent", isPinned: group === "Pinned" }), ...children]);
+      if (expanded(group)) toggle(group);
+
+      expect(unreadDot(group)).not.toBeNull();
+      toggle(group);
+      expect(unreadDot(group)).toBeNull();
+      expect(within(childList("Parent")!).getByText("Unread child")).toBeDefined();
+    });
+
+    it("leaves the heading unmarked when child alerts are off, except for the parent's own news", async () => {
+      const child = listedChild({ id: "news", title: "Unread child", ...unread });
+      await renderInbox(
+        [
+          recent({ id: "parent", title: "Parent" }),
+          child,
+          recent({ id: "pin", title: "Unread pin", isPinned: true, indicator: "unread-success", ...unread }),
+        ],
+        { settings: { showRunningChildrenWhenCollapsed: false } },
+      );
+      toggle("Pinned");
+
+      expect(unreadDot("Recent")).toBeNull();
+      expect(unreadDot("Pinned")).not.toBeNull();
+    });
+
+    it("leaves the heading unmarked for read or working subagents and hidden side chats", async () => {
+      await renderInbox([
+        recent({ id: "parent", title: "Parent" }),
+        listedChild({ id: "read", title: "Read child" }),
+        listedChild({ id: "side", title: "Side chat", isHidden: true, ...unread }),
+        recent({ id: "pin", title: "Pin", isPinned: true }),
+        listedChild({ id: "busy", title: "Busy child", parentThreadId: "pin", ...working, ...unread }),
+      ]);
+      toggle("Pinned");
+
+      expect(unreadDot("Recent")).toBeNull();
+      expect(unreadDot("Pinned")).toBeNull();
+    });
+  });
+
   it("keeps the path to an open child in view, under its parent", async () => {
     await renderInbox(
       [
