@@ -18,10 +18,11 @@ import {
 import { StillThreadStatusGlyph } from "./StillThreadStatusGlyph";
 
 const REVEAL_ON_ROW_HOVER =
-  "sr-only group-hover/card:not-sr-only group-focus-within/card:not-sr-only [@media(hover:none)]:not-sr-only";
+  "opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100";
 
 export function hasInboxDetail(row: InboxRow, showProject: boolean): boolean {
-  return !showProject && (row.group === "attention" || row.group === "current");
+  const recovering = row.thread.status === "error" && (row.group === "queued" || row.group === "working");
+  return !showProject && (row.group === "attention" || recovering);
 }
 
 function useInboxStatusText(row: InboxRow): string {

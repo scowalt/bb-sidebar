@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Inbox lists **Recent** above **Background**. Opening a thread highlights it in place instead of moving it to the top.
 - Inbox rows show the project icon or initials beside the title. Long titles wrap to a second line.
 - In Inbox, turn off **Show children that need attention** to hide all child rows until you expand their parent, even when a child is open. Questions and failures still flag the parent under **Needs you**.
 - With child alerts on, collapsed lists show failures, requests for input and subagents marked unread. Working subagents still count toward the badge. Expand the list to see them.
@@ -11,7 +12,7 @@
 
 ### Added
 
-- **Inbox thread display** — In **Settings → BB Sidebar → Appearance**, choose **Inbox** to put questions and failures above the open thread and your pins. Open **Background → Queued** for waiting messages, or search by thread, subagent, project or status without opening a group. A dot on a closed **Pinned** or **Recent** heading means a thread or subagent inside is unread. Inactive, snoozed, parked and settled threads stay under **Later & settled**.
+- **Inbox thread display** — In **Settings → BB Sidebar → Appearance**, choose **Inbox** to put questions and failures above your pins. Open **Background → Queued** for waiting messages, or search by thread, subagent, project or status without opening a group. A dot on a closed **Pinned** or **Recent** heading means a thread or subagent inside is unread. Inactive, snoozed, parked and settled threads stay under **Later & settled**.
 
 ### Improved
 

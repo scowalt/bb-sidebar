@@ -457,7 +457,6 @@ function ThreadInboxContent({
         reorderControls={reorderControls}
         sortedVisibleInbox={liveInbox}
         settledLimit={settledLimit}
-        activeListThreadId={activeListThreadId}
         attentionParentIds={attentionParentIds}
         dragOverlay={
           <DragReparentOverlay
