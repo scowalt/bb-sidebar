@@ -62,7 +62,7 @@ export function childThreadsByParent(
 }
 
 function childNeedsAttention(thread: PluginSidebarThread, isWorking: ThreadWorking): boolean {
-  return threadNewsKind(thread) !== null || (thread.isUnread && !isWorking(thread));
+  return threadNewsKind(thread) !== null || (!thread.isHidden && thread.isUnread && !isWorking(thread));
 }
 
 /** Children retained while collapsed, including paths to visible descendants. */
