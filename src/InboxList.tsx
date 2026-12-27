@@ -48,6 +48,7 @@ export function InboxList({
   query,
   settledLimit,
   expandedChildParentIds,
+  attentionParentIds,
 }: {
   shelves: Record<"pinned" | "inbox" | "working" | "inactive" | "snoozed" | "parked" | "settled", ShelfRows>;
   selectedId: string | null;
@@ -56,6 +57,7 @@ export function InboxList({
   query: string | null;
   settledLimit: number;
   expandedChildParentIds: ReadonlySet<string>;
+  attentionParentIds: ReadonlySet<string>;
 }) {
   const environment = useInboxEnvironment();
   const { childrenByParentId, projectNameById, lifecycle } = environment;
@@ -214,7 +216,7 @@ export function InboxList({
       }),
   });
   const hasNews = (rows: readonly InboxRow[]) =>
-    rows.some(({ thread }) => thread.isUnread || lifecycle.wokeFor(thread));
+    rows.some(({ thread }) => thread.isUnread || lifecycle.wokeFor(thread) || attentionParentIds.has(thread.id));
   const backgroundCount = groups.working.length + groups.queued.length;
   const laterCount = groups.inactive.length + groups.snoozed.length + groups.parked.length + groups.settled.length;
 
