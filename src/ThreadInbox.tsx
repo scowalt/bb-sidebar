@@ -107,15 +107,15 @@ function ThreadInboxContent({
     String(sidebarSettings?.inactiveAfterHours ?? DEFAULT_SIDEBAR_SETTINGS.inactiveAfterHours),
   );
   const dockShelvesEnabled = sidebarSettings?.dockShelves ?? DEFAULT_SIDEBAR_SETTINGS.dockShelves;
-  const workingShelfEnabled = sidebarSettings?.workingShelf ?? DEFAULT_SIDEBAR_SETTINGS.workingShelf;
+  const inboxDisplay = sidebarSettings?.threadDisplay === "inbox";
+  const workingShelfEnabled = inboxDisplay || (sidebarSettings?.workingShelf ?? DEFAULT_SIDEBAR_SETTINGS.workingShelf);
   const [scope, setScope] = useProjectScope({ projects, status });
   const machineFilter = useMachineScope({ threads, settledThreadIds: workflowSettledThreadIds, status });
   const now = useQuantizedNow();
   const projectNameById = useMemo(() => new Map(projects.map((project) => [project.id, project.name])), [projects]);
-  const [expandedChildParentIds, setExpandedChildParentIds] = usePersistedPreference(
-    STORAGE_KEYS.childExpansion.key,
-    childExpansionCodec,
-  );
+  const savedChildExpansion = usePersistedPreference(STORAGE_KEYS.childExpansion.key, childExpansionCodec);
+  const inboxChildExpansion = useState(() => new Set<string>());
+  const [expandedChildParentIds, setExpandedChildParentIds] = inboxDisplay ? inboxChildExpansion : savedChildExpansion;
   const [expandedShelves, setExpandedShelves] = usePersistedPreference(
     STORAGE_KEYS.shelfExpansion.key,
     shelfExpansionCodec,
@@ -154,29 +154,35 @@ function ThreadInboxContent({
     },
     [],
   );
-  const toggleChildExpansion = useCallback((parentThreadId: string) => {
-    setExpandedChildParentIds((current) => {
-      const next = new Set(current);
-      if (next.has(parentThreadId)) next.delete(parentThreadId);
-      else next.add(parentThreadId);
-      return next;
-    });
-  }, []);
+  const toggleChildExpansion = useCallback(
+    (parentThreadId: string) => {
+      setExpandedChildParentIds((current) => {
+        const next = new Set(current);
+        if (next.has(parentThreadId)) next.delete(parentThreadId);
+        else next.add(parentThreadId);
+        return next;
+      });
+    },
+    [setExpandedChildParentIds],
+  );
 
-  const expandChildParent = useCallback((parentThreadId: string) => {
-    const existing = pendingExpandParentIdsRef.current.get(parentThreadId);
-    if (existing !== undefined) window.clearTimeout(existing);
-    const timer = window.setTimeout(() => {
-      pendingExpandParentIdsRef.current.delete(parentThreadId);
-    }, 5_000);
-    pendingExpandParentIdsRef.current.set(parentThreadId, timer);
-    setExpandedChildParentIds((current) => {
-      if (current.has(parentThreadId)) return current;
-      const next = new Set(current);
-      next.add(parentThreadId);
-      return next;
-    });
-  }, []);
+  const expandChildParent = useCallback(
+    (parentThreadId: string) => {
+      const existing = pendingExpandParentIdsRef.current.get(parentThreadId);
+      if (existing !== undefined) window.clearTimeout(existing);
+      const timer = window.setTimeout(() => {
+        pendingExpandParentIdsRef.current.delete(parentThreadId);
+      }, 5_000);
+      pendingExpandParentIdsRef.current.set(parentThreadId, timer);
+      setExpandedChildParentIds((current) => {
+        if (current.has(parentThreadId)) return current;
+        const next = new Set(current);
+        next.add(parentThreadId);
+        return next;
+      });
+    },
+    [setExpandedChildParentIds],
+  );
 
   const shelves = useInboxShelfThreads({
     returningIds: nests.returningIds,
@@ -451,6 +457,7 @@ function ThreadInboxContent({
         reorderControls={reorderControls}
         sortedVisibleInbox={liveInbox}
         settledLimit={settledLimit}
+        activeListThreadId={activeListThreadId}
         dragOverlay={
           <DragReparentOverlay
             reparentDrag={dragReparent.reparentDrag}

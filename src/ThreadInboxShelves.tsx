@@ -49,8 +49,7 @@ export function CompactShelf({
   onLoadMore?: () => void;
   expandedChildParentIds: ReadonlySet<string>;
 }) {
-  const { lifecycle } = useInboxEnvironment();
-  const { activeThreadId, now: clockNow } = useInboxActivity();
+  const { now: clockNow } = useInboxActivity();
   const { onNavigate } = useInboxActions();
   const attachListMotionRef = useListMotion<HTMLUListElement>();
   const now = useMemo(() => Date.now(), [clockNow, visibleThreads]);
@@ -73,28 +72,63 @@ export function CompactShelf({
     >
       <ul ref={attachListMotionRef} className="flex flex-col gap-px">
         {visibleThreads.map((thread) => (
-          <SlimRow
+          <ShelvedRow
             key={thread.id}
             thread={thread}
-            isActive={thread.id === activeThreadId}
             shelf={shelf}
-            parkedAt={lifecycle.parkedAtFor(thread)}
-            wakeAt={lifecycle.wakeAtFor(thread)}
             now={now}
             childrenExpanded={expandedChildParentIds.has(thread.id)}
           />
         ))}
       </ul>
       {expanded && hasMore && onLoadMore ? (
-        <button
-          type="button"
-          onClick={onLoadMore}
-          className="ml-2.5 mt-1 rounded px-1.5 py-1 text-2xs font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-        >
-          Load {Math.min(SETTLED_PAGE_SIZE, threads.length - limit)} more
-        </button>
+        <LoadMoreButton hidden={threads.length - limit} onClick={onLoadMore} />
       ) : null}
     </CollapsibleShelf>
+  );
+}
+
+export function ShelvedRow({
+  thread,
+  shelf,
+  now,
+  childrenExpanded,
+  detail,
+  projectAfterTitle,
+}: {
+  thread: PluginSidebarThread;
+  shelf: "parked" | "snoozed" | "settled";
+  now: number;
+  childrenExpanded: boolean;
+  detail?: string;
+  projectAfterTitle?: boolean;
+}) {
+  const { lifecycle } = useInboxEnvironment();
+  const { activeThreadId } = useInboxActivity();
+  return (
+    <SlimRow
+      thread={thread}
+      isActive={thread.id === activeThreadId}
+      shelf={shelf}
+      parkedAt={lifecycle.parkedAtFor(thread)}
+      wakeAt={lifecycle.wakeAtFor(thread)}
+      now={now}
+      childrenExpanded={childrenExpanded}
+      detail={detail}
+      projectAfterTitle={projectAfterTitle}
+    />
+  );
+}
+
+export function LoadMoreButton({ hidden, onClick }: { hidden: number; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="ml-2.5 mt-1 rounded px-1.5 py-1 text-2xs font-medium text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
+    >
+      Load {Math.min(SETTLED_PAGE_SIZE, hidden)} more
+    </button>
   );
 }
 

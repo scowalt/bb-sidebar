@@ -189,6 +189,7 @@ it("replaces the compact switch with a thread display choice", async () => {
     "Full cards",
     "Compact working threads",
     "Compact all threads",
+    "Inbox",
   ]);
   expect(
     screen.getByRole("option", { name: "Full cards", description: "Show each thread on three lines." }),
@@ -211,6 +212,11 @@ it("replaces the compact switch with a thread display choice", async () => {
       keepWokeThreadsFull: true,
     }),
   );
+  fireEvent.keyDown(picker, { key: "Enter" });
+  fireEvent.click(screen.getByRole("option", { name: "Inbox" }));
+  await waitFor(() => expect(store.settings.threadDisplay).toBe("inbox"));
+  expect(projectIconOnly()).toBeNull();
+  expect(screen.queryByRole("switch", { name: "Keep pinned threads full" })).toBeNull();
 });
 
 it("offers archiving settled threads, off by default, with a validated day count", async () => {

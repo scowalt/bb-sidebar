@@ -27,7 +27,7 @@ export function settleChoiceOf(value: unknown): SettleChoice {
   return oneOf(SETTLE_CHOICES, value, DEFAULT_SIDEBAR_SETTINGS.settleAnimation);
 }
 
-export const THREAD_DISPLAYS = ["full", "compact-working", "compact-all"] as const;
+export const THREAD_DISPLAYS = ["full", "compact-working", "compact-all", "inbox"] as const;
 export type ThreadDisplay = (typeof THREAD_DISPLAYS)[number];
 
 export const PROJECT_COLOR_DISPLAYS = ["all", "full", "grouped", "none"] as const;
