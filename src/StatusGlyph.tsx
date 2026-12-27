@@ -65,10 +65,12 @@ export function StatusGlyph({
   indicator,
   label,
   className,
+  unreadDotClassName = "size-[5px]",
 }: {
   indicator: PluginSidebarThreadIndicator;
   label: string | null;
   className?: string;
+  unreadDotClassName?: string;
 }) {
   const shared = cn("size-3.5 shrink-0", className);
   const aria = label ?? undefined;
@@ -96,12 +98,9 @@ export function StatusGlyph({
     case "working-draft":
       return <Icon name="Edit" aria-label={aria} className={cn(shared, statusToneClass(indicator))} />;
     case "unread-success":
-      // The notification dot, in a box the size of every other glyph, the way
-      // bb centers its own trailing indicators. Right-aligned on its own, a
-      // 5px dot would sit ~4px off the column the icons share.
       return (
         <span aria-label={aria} className={cn("flex items-center justify-center", shared, statusToneClass(indicator))}>
-          <span className="size-[5px] rounded-full bg-current" />
+          <span className={cn(unreadDotClassName, "rounded-full bg-current")} />
         </span>
       );
     case "queued-failed":
