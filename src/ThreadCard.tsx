@@ -223,6 +223,7 @@ export function ThreadCard({
   const childBadge =
     childThreads.length > 0 ? (
       <ChildThreadBadge
+        variant={inbox ? "arrow" : "badge"}
         threads={childThreads}
         childrenByParent={childrenByParent}
         expanded={childrenExpanded}
@@ -305,7 +306,6 @@ export function ThreadCard({
                     thread={shown}
                     showProject={showProject}
                     childBadge={childBadge}
-                    childrenExpanded={childrenExpanded}
                     shortcut={shortcut}
                     wokeMarker={isWoke ? <WokeMarker onDismiss={onAcknowledgeWake} /> : null}
                     unpinButton={unpinButton}

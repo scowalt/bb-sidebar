@@ -34,6 +34,7 @@
 - With child alerts on, collapsed lists show failures, requests for input and subagents marked unread. Working subagents still count toward the badge. Expand the list to see them.
 - Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
 - Inbox lists **Recent** above **Background**. Opening a thread highlights it in place instead of moving it to the top.
+- In Inbox, a small arrow beside each parent replaces the child count that appeared on hover. Click the arrow to show or hide child threads.
 
 ## [0.3.30] - 2026-12-27
 
