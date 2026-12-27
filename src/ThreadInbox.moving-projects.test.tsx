@@ -67,7 +67,7 @@ describe("ThreadInbox", () => {
         const project = await screen.findByRole("region", { name: "Web project" });
         const header = within(project).getByRole("button", { name: "Web (2)" });
         expect(within(project).getByText("Queued failed leaf")).toBeDefined();
-        expect(within(project).getByText("Working child")).toBeDefined();
+        expect(within(project).queryByText("Working child")).toBeNull();
 
         fireEvent.click(header);
         expect(header.getAttribute("aria-expanded")).toBe("false");
@@ -83,7 +83,7 @@ describe("ThreadInbox", () => {
         fireEvent.click(header);
         expect(header.getAttribute("aria-expanded")).toBe("true");
         expect(within(project).getByText("Queued failed leaf")).toBeDefined();
-        expect(within(project).getByText("Working child")).toBeDefined();
+        expect(within(project).queryByText("Working child")).toBeNull();
       },
     );
 

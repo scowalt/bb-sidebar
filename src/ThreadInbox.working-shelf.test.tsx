@@ -226,34 +226,54 @@ describe("parking threads", () => {
     },
   );
 
-  it.each([false, true])(
-    "keeps a compact row's working children folded until expanded (compact %s)",
-    async (compactWorkingThreads) => {
-      renderReadyInbox({
-        threads: [
-          thread({ id: "parent", title: "Parent work", indicator: "runtime" }),
-          thread({ id: "child", parentThreadId: "parent", title: "Child work", indicator: "runtime" }),
-        ],
-        rpc: {
-          getSidebarSettings: () => ({
-            ...defaultSidebarSettings,
-            inactiveThreadsEnabled: false,
-            showRunningChildrenWhenCollapsed: true,
-            threadDisplay: compactWorkingThreads ? "compact-working" : "full",
-            compactWorkingThreads,
-          }),
-        },
-      });
-      await screen.findByRole("link", { name: "Parent work" });
-      // The full card surfaces a working child; the one-line row does not.
-      await waitFor(() => expect(screen.queryByText("Child work") === null).toBe(compactWorkingThreads));
+  it.each([false, true])("keeps working children folded until expanded (compact %s)", async (compactWorkingThreads) => {
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent work", indicator: "runtime" }),
+        thread({ id: "child", parentThreadId: "parent", title: "Child work", indicator: "runtime" }),
+      ],
+      rpc: {
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          inactiveThreadsEnabled: false,
+          showRunningChildrenWhenCollapsed: true,
+          threadDisplay: compactWorkingThreads ? "compact-working" : "full",
+          compactWorkingThreads,
+        }),
+      },
+    });
+    await screen.findByRole("link", { name: "Parent work" });
+    const toggle = screen.getByRole("button", { name: /1 child thread, 1 working/ });
+    expect(screen.queryByText("Child work")).toBeNull();
+    fireEvent.click(toggle);
+    expect(await screen.findByText("Child work")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /1 child thread, 1 working/ }));
+    expect(screen.queryByText("Child work")).toBeNull();
+  });
 
-      if (compactWorkingThreads) {
-        fireEvent.click(screen.getByRole("button", { name: /1 child thread/ }));
-        expect(await screen.findByText("Child work")).toBeDefined();
-      }
-    },
-  );
+  it("keeps unread updates under a compact parent without showing its running child", async () => {
+    renderReadyInbox({
+      threads: [
+        thread({ id: "parent", title: "Parent work" }),
+        thread({ id: "busy", parentThreadId: "parent", title: "Child work", indicator: "runtime" }),
+        listedChild({ id: "finished", title: "Review complete", status: "idle", isUnread: true }),
+      ],
+      rpc: {
+        getSidebarSettings: () => ({
+          ...defaultSidebarSettings,
+          threadDisplay: "compact-working",
+          compactWorkingThreads: true,
+          showRunningChildrenWhenCollapsed: true,
+        }),
+      },
+    });
+    await waitFor(() => {
+      const parent = screen.getByRole("link", { name: "Parent work" });
+      expect(parent.closest("[data-parent-card]")?.classList.contains("h-8")).toBe(true);
+    });
+    expect(screen.getByText("Review complete")).toBeDefined();
+    expect(screen.queryByText("Child work")).toBeNull();
+  });
 
   it("keeps a row compact until its children and agents are done", async () => {
     renderReadyInbox({
