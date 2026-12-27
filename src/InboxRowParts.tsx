@@ -38,7 +38,7 @@ export function InboxRowDetail({ row }: { row: InboxRow }) {
   return <>{useInboxStatusText(row)}</>;
 }
 
-export function InboxRowIcon({ row, thread }: { row: InboxRow; thread: PluginSidebarThread }) {
+function InboxRowIcon({ row, thread }: { row: InboxRow; thread: PluginSidebarThread }) {
   const shown = useThreadWithDraft(thread);
   const rowStatus = useThreadRowStatus(thread);
   const statusText = useInboxStatusText(row);
@@ -88,7 +88,7 @@ export function InboxRowTrailing({
 }) {
   const limit = useStatusLimit(thread);
   const twoLines = hasInboxDetail(row, showProject);
-  const showIcon = !twoLines && (showProject || (row.group !== "working" && row.group !== "queued"));
+  const showIcon = showProject || (row.group !== "working" && row.group !== "queued");
   const icon = (
     <span className={cn(TRAILING_GLYPH_BOX_CLASS, !unpinButton && "empty:hidden")}>
       <InboxRowIcon row={row} thread={thread} />

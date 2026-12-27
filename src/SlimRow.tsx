@@ -36,7 +36,7 @@ export const SlimRow = memo(function SlimRow({
   now,
   childrenExpanded,
   detail,
-  projectAfterTitle,
+  inboxView,
 }: {
   thread: PluginSidebarThread;
   isActive: boolean;
@@ -46,7 +46,7 @@ export const SlimRow = memo(function SlimRow({
   now: number;
   childrenExpanded: boolean;
   detail?: string;
-  projectAfterTitle?: boolean;
+  inboxView?: "list" | "search";
 }) {
   const { projectNameById, projectIconRevision, snoozePresets, lifecycle, childrenByParentId } = useInboxEnvironment();
   const { onNavigate, parkThread, snoozeThread, toggleChildExpansion } = useInboxActions();
@@ -107,8 +107,8 @@ export const SlimRow = memo(function SlimRow({
           thread={thread}
           tone="muted"
           detail={detail}
-          showProject={detail === undefined}
-          projectAfterTitle={projectAfterTitle}
+          showProject={!inboxView}
+          inboxView={inboxView}
           projectName={projectName}
           projectIconUrl={projectIconUrl}
           projectColor={projectColor}
