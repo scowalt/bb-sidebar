@@ -1,19 +1,18 @@
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk/app";
 import { InlineThreadTitle } from "./InlineThreadTitle";
-import { ProjectFavicon, ProjectStripe } from "./ProjectFavicon";
+import { ProjectFavicon, ProjectMonogram, ProjectStripe } from "./ProjectFavicon";
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { cn } from "./lib/utils";
 import { DRAG_LIFT_CLASS } from "./drag-preview";
 import type { useThreadWorkflow } from "./WorkflowBadge";
 
-/** Shared one-line layout; callers own navigation, menus, and trailing actions. */
 export function CompactRow({
   thread,
   tone,
   showProject = true,
   projectIconOnly = false,
-  projectAfterTitle = false,
+  inboxView,
   projectName,
   projectIconUrl,
   projectColor,
@@ -28,9 +27,7 @@ export function CompactRow({
   onRenamingChange,
   onOpen,
   linkProps,
-  leading,
   detail,
-  className,
   rail,
   trailing,
 }: {
@@ -38,7 +35,7 @@ export function CompactRow({
   tone: "normal" | "muted";
   showProject?: boolean;
   projectIconOnly?: boolean;
-  projectAfterTitle?: boolean;
+  inboxView?: "list" | "search";
   projectName: string | null;
   projectIconUrl: string;
   projectColor?: CSSProperties;
@@ -58,19 +55,13 @@ export function CompactRow({
     ComponentProps<"a">,
     "draggable" | "aria-keyshortcuts" | "onPointerDown" | "onKeyDown" | "className"
   >;
-  leading?: ReactNode;
   detail?: ReactNode;
-  className?: string;
   rail?: ReactNode;
   trailing: ReactNode;
 }) {
   const muted = tone === "muted";
-  const twoLines = detail !== undefined;
-  const titleClass = cn(
-    "min-w-0",
-    projectAfterTitle && !isRenaming ? "max-w-full" : "flex-1",
-    twoLines ? "line-clamp-2 break-words" : "truncate",
-  );
+  const showDetail = detail !== undefined || (inboxView === "search" && projectName !== null);
+  const titleClass = cn("min-w-0 flex-1", inboxView ? "line-clamp-2 break-words" : "truncate");
   const title = (
     <InlineThreadTitle
       thread={thread}
@@ -94,7 +85,7 @@ export function CompactRow({
         muted && "group-hover/slim:text-foreground",
       )}
     >
-      {showProject && projectName && !isRenaming && !projectAfterTitle ? (
+      {!inboxView && showProject && projectName && !isRenaming ? (
         <>
           <ProjectFavicon projectId={thread.projectId} src={projectIconUrl} name={projectName} className="size-3" />
           <span
@@ -129,29 +120,7 @@ export function CompactRow({
           ) : null}
         </>
       ) : null}
-      {projectAfterTitle && projectName ? (
-        <>
-          {!isRenaming ? (
-            <ProjectFavicon projectId={thread.projectId} src={projectIconUrl} name={projectName} className="size-3" />
-          ) : null}
-          <span className={cn("flex min-w-0 flex-1", !isRenaming && "h-[1lh] flex-wrap gap-x-2 overflow-hidden")}>
-            {title}
-            {!isRenaming ? (
-              <span
-                style={projectColor}
-                className={cn(
-                  "ml-auto whitespace-nowrap",
-                  projectColor ? "bb-sidebar-project-name" : "text-muted-foreground",
-                )}
-              >
-                {projectName}
-              </span>
-            ) : null}
-          </span>
-        </>
-      ) : (
-        title
-      )}
+      {title}
     </span>
   );
   return (
@@ -164,8 +133,7 @@ export function CompactRow({
           ? "group/slim relative flex h-8 items-center gap-2 rounded-md px-2.5 text-xs transition-colors duration-150 ease-out motion-reduce:transition-none"
           : "group/card relative rounded-md px-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none",
         !muted && "flex h-8 items-center gap-2 text-xs",
-        twoLines && "h-auto items-start py-1.5",
-        className,
+        inboxView && "h-auto py-2 text-sm leading-[18px]",
         isActive ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
         !isActive && isSplitOpen && "bg-sidebar-accent/30",
         (isDragging || isDraggingSource) && ["relative z-20", DRAG_LIFT_CLASS],
@@ -197,25 +165,32 @@ export function CompactRow({
           className={linkProps?.className ?? "absolute inset-0 cursor-pointer rounded-md"}
         />
       </ThreadDetailsTooltip>
-      {leading ? (
-        <span className="pointer-events-none relative flex h-5 w-4 shrink-0 items-center justify-center">
-          {leading}
+      {inboxView ? (
+        <span className="pointer-events-none relative flex size-7 shrink-0 items-center justify-center">
+          <ProjectFavicon
+            src={projectIconUrl}
+            className="size-7 rounded-md"
+            fallback={
+              <ProjectMonogram
+                name={projectName ?? ""}
+                projectId={thread.projectId}
+                letters={2}
+                className="size-7 rounded-md text-xs"
+              />
+            }
+          />
         </span>
       ) : null}
-      {twoLines ? (
+      {showDetail ? (
         <span className="pointer-events-none relative flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-start gap-2">
             {titleLine}
             {trailing}
           </span>
           <span data-settle-fade="" className="flex min-w-0 text-xs font-normal text-muted-foreground">
-            {projectName ? (
-              <>
-                <span className="min-w-0 max-w-max grow basis-0 truncate">{projectName}</span>
-                <span className="shrink-0 whitespace-pre"> · </span>
-              </>
-            ) : null}
-            <span className="min-w-0 truncate">{detail}</span>
+            {projectName ? <span className="min-w-0 max-w-max grow basis-0 truncate">{projectName}</span> : null}
+            {projectName && detail ? <span className="shrink-0 whitespace-pre"> · </span> : null}
+            {detail ? <span className="min-w-0 truncate">{detail}</span> : null}
           </span>
         </span>
       ) : (

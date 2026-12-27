@@ -2,7 +2,7 @@ import { ThreadLocation } from "./ThreadMetadata";
 import { PullRequestCount, PullRequestRail } from "./PullRequestRail";
 import { CompactRow } from "./CompactRow";
 import type { InboxRow } from "./inbox-groups";
-import { hasInboxDetail, InboxRowDetail, InboxRowIcon, InboxRowTrailing } from "./InboxRowParts";
+import { hasInboxDetail, InboxRowDetail, InboxRowTrailing } from "./InboxRowParts";
 import { WokeMarker } from "./WokeMarker";
 import { ShortcutHint, useSidebarThreadSplit, useThreadActions } from "./bb-sdk";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type PointerEventHandler } from "react";
@@ -243,7 +243,7 @@ export function ThreadCard({
               tone="normal"
               showProject={showProject}
               projectIconOnly={projectIconOnly}
-              projectAfterTitle={inbox !== undefined && showProject}
+              inboxView={inbox ? (showProject ? "search" : "list") : undefined}
               projectName={projectName}
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
@@ -277,8 +277,6 @@ export function ThreadCard({
                     : "cursor-pointer",
                 ),
               }}
-              className={inbox && "text-sm"}
-              leading={twoLines ? <InboxRowIcon row={inbox} thread={shown} /> : undefined}
               detail={twoLines ? <InboxRowDetail row={inbox} /> : undefined}
               rail={<PullRequestRail threadId={thread.id} visible={isVisible} layout="slim" />}
               trailing={
