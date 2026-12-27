@@ -132,6 +132,49 @@ describe("Inbox groups", () => {
     }
   });
 
+  it("puts Recent before Background in the list and in search results", async () => {
+    await renderInbox([
+      recent({ id: "busy", title: "Build app", ...working }),
+      recent({ id: "idle", title: "Build docs" }),
+    ]);
+
+    expect(screen.getAllByRole("region").map((section) => section.getAttribute("aria-label"))).toEqual([
+      "Recent",
+      "Background",
+    ]);
+    search("build");
+    expect(results()).toEqual(["Build docs", "Build app"]);
+  });
+
+  it("highlights the selected thread without moving rows or resetting scroll", async () => {
+    const rendered = await renderInbox([
+      recent({ id: "pin", title: "Pinned one", isPinned: true }),
+      recent({ id: "first", title: "First" }),
+      recent({ id: "second", title: "Second" }),
+      recent({ id: "busy", title: "Building", ...working }),
+      recent({ id: "wait", title: "Waiting", queuedWork: "waiting" }),
+    ]);
+    toggle("Recent");
+    toggle("Background");
+    toggle("Queued");
+    const scroller = region("Recent").closest("[data-list-motion-scroller]")!;
+    scroller.scrollTop = 120;
+    const order = () => rowLinks().map((link) => link.getAttribute("aria-label"));
+    const before = order();
+    const List = inbox.component;
+    for (const [activeThreadId, name] of [
+      ["second", "Second"],
+      ["busy", "Building"],
+      ["wait", "Waiting"],
+      ["pin", "Pinned one"],
+    ] as const) {
+      rendered.rerender(<List {...listProps} activeThreadId={activeThreadId} />);
+      expect(screen.getByRole("link", { current: "page" }).getAttribute("aria-label")).toBe(name);
+      expect(order()).toEqual(before);
+      expect(scroller.scrollTop).toBe(120);
+    }
+  });
+
   it("splits the rest into Open thread, Pinned, Working, Queued, Recent and Later, hiding the lower ones", async () => {
     const tomorrow = Date.now() + 86_400_000;
     await renderInbox(
