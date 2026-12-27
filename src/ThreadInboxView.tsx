@@ -67,7 +67,6 @@ interface ThreadInboxViewProps {
   reorderControls: (key: string, shelf: "pinned" | "inbox", title: string) => ThreadReorderControls;
   sortedVisibleInbox: readonly PluginSidebarThread[];
   settledLimit: number;
-  activeListThreadId: string | null;
   attentionParentIds: ReadonlySet<string>;
   dragOverlay?: ReactNode;
 }
@@ -91,7 +90,6 @@ export function ThreadInboxView({
   reorderControls,
   sortedVisibleInbox,
   settledLimit,
-  activeListThreadId,
   attentionParentIds,
   dragOverlay,
 }: ThreadInboxViewProps) {
@@ -150,7 +148,6 @@ export function ThreadInboxView({
           ) : inboxDisplay ? (
             <InboxList
               shelves={shelves}
-              selectedId={activeListThreadId}
               activeSortMode={activeView.mode}
               renderActiveThread={renderActiveThread}
               query={search.query}
