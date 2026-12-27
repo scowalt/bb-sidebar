@@ -459,6 +459,7 @@ function ThreadInboxContent({
         sortedVisibleInbox={liveInbox}
         settledLimit={settledLimit}
         activeListThreadId={activeListThreadId}
+        attentionParentIds={attentionParentIds}
         dragOverlay={
           <DragReparentOverlay
             reparentDrag={dragReparent.reparentDrag}

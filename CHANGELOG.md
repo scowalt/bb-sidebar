@@ -9,7 +9,7 @@
 
 ### Added
 
-- **Inbox thread display** — In **Settings → BB Sidebar → Appearance**, choose **Inbox** to put questions and failures above the open thread and your pins. Open **Background → Queued** for waiting messages, or search by thread, subagent, project or status without opening a group. Inactive, snoozed, parked and settled threads stay under **Later & settled**.
+- **Inbox thread display** — In **Settings → BB Sidebar → Appearance**, choose **Inbox** to put questions and failures above the open thread and your pins. Open **Background → Queued** for waiting messages, or search by thread, subagent, project or status without opening a group. A dot on a closed **Pinned** or **Recent** heading means a thread or subagent inside is unread. Inactive, snoozed, parked and settled threads stay under **Later & settled**.
 - **Reuse a project color in one click** — The project Color setting shows the colors other projects already use as swatches, so projects that belong together (one client, one account) can share a color without copying hex values ([#103](https://github.com/yusuf8834/bb-sidebar/pull/103) by [@rangersnuggles](https://github.com/rangersnuggles)).
 - **Every shelf action in the command palette** — Settle, un-settle, park, resume or snooze the open thread until a date and time you pick, and bind keys to these commands in bb ([#102](https://github.com/yusuf8834/bb-sidebar/pull/102) by [@fangerya](https://github.com/fangerya)).
 
