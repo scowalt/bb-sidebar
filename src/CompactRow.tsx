@@ -37,7 +37,7 @@ export function CompactRow({
   tone: "normal" | "muted";
   showProject?: boolean;
   projectIconOnly?: boolean;
-  inboxView?: "list" | "search";
+  inboxView?: "list" | "working" | "search";
   onSwipeSettle?: () => void;
   projectName: string | null;
   projectIconUrl: string;
@@ -138,6 +138,7 @@ export function CompactRow({
           : "group/card relative rounded-md px-2.5 transition-colors duration-150 ease-out motion-reduce:transition-none",
         !muted && "flex h-8 items-center gap-2 text-xs",
         inboxView && "h-auto py-2 text-sm leading-[18px]",
+        inboxView === "working" && "py-1 [@media(pointer:coarse)]:min-h-[44px]",
         isActive ? "bg-sidebar-accent" : "hover:bg-sidebar-accent/60",
         !isActive && isSplitOpen && "bg-sidebar-accent/30",
         (isDragging || isDraggingSource) && ["relative z-20", DRAG_LIFT_CLASS],
