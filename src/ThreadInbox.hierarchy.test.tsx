@@ -20,7 +20,7 @@ describe("four-level sidebar hierarchy", () => {
     ["a failed turn", { status: "error" }, "failed", ", 1 failed"],
     ["runtime", { indicator: "runtime" }, "working", ", 1 working"],
   ] as const)("retains full active/attention path for %s", (_name, deepFields, status, phrase) => {
-    const active = status === null;
+    const active = status === null || status === "working";
     const rendered = renderSlot(
       inbox,
       { ...listProps, activeThreadId: active ? "deep" : null },
@@ -162,12 +162,12 @@ describe("side chats", () => {
     lastReadAt: 20,
     latestAttentionAt: 20,
   };
-  const renderWith = (showSideChatsAsChildren: boolean) =>
+  const renderWith = (showSideChatsAsChildren: boolean, chat = sideChat) =>
     renderReadyInbox({
       threads: [thread({ id: "main", title: "Main", updatedAt: Date.now() })],
       projects: [],
       rpc: {
-        listSideChats: () => ({ sideChats: [sideChat] }),
+        listSideChats: () => ({ sideChats: [chat] }),
         getSidebarSettings: () => ({ ...defaultSidebarSettings, showSideChatsAsChildren }),
       },
     });
@@ -178,6 +178,16 @@ describe("side chats", () => {
     fireEvent.pointerDown(badge, { button: 0 });
     fireEvent.click(badge);
     expect(await screen.findByText("Side chat - Why?")).toBeDefined();
+  });
+
+  it("does not pin a side chat open on a cached unread flag", async () => {
+    renderWith(true, { ...sideChat, lastReadAt: 10 });
+    const badge = await screen.findByRole("button", { name: /^1 child thread/ });
+    expect(screen.queryByText("Side chat - Why?")).toBeNull();
+    fireEvent.click(badge);
+    expect(screen.getByText("Side chat - Why?")).toBeDefined();
+    fireEvent.click(badge);
+    expect(screen.queryByText("Side chat - Why?")).toBeNull();
   });
 
   it("does not read side chats when the setting is off", async () => {

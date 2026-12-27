@@ -143,7 +143,8 @@ describe("ThreadInbox", () => {
     expect(badge.getAttribute("data-child-status")).toBe("working");
     expect(badge.className).toContain("bg-[color:var(--bb-sidebar-badge-working-bg)]");
     expect(badge.querySelector('[data-icon="Working"]')).not.toBeNull();
-    expect(screen.getByRole("list", { name: "Child threads" })).toBeDefined();
+    expect(screen.queryByRole("list", { name: "Child threads" })).toBeNull();
+    fireEvent.click(badge);
     expect(screen.getByText("Working child")).toBeDefined();
   });
 
@@ -177,7 +178,7 @@ describe("ThreadInbox", () => {
     expect(badge.querySelector('[data-icon="Working"]')).toBeNull();
   });
 
-  it("keeps every child with a status visible while collapsed, and folds read ones", () => {
+  it("keeps alerts and unread updates visible while collapsed but folds working and idle children", () => {
     render([
       thread({ id: "parent", title: "Parent" }),
       listedChild({
@@ -213,11 +214,10 @@ describe("ThreadInbox", () => {
 
     // Nothing was expanded: the list below is the collapsed view.
     const childList = screen.getByRole("list", { name: "Child threads" });
-    for (const title of ["Failed child", "Waiting child", "Working child", "Carrier child"]) {
+    for (const title of ["Failed child", "Waiting child", "Unread child", "Carrier child"]) {
       expect(within(childList).getByText(title)).toBeDefined();
     }
-    // A finished child folds like an idle one: bb marks it unread for top-level threads only.
-    for (const title of ["Unread child", "Idle child"]) expect(within(childList).queryByText(title)).toBeNull();
+    for (const title of ["Working child", "Idle child"]) expect(within(childList).queryByText(title)).toBeNull();
     expect(
       within(screen.getByRole("list", { name: "Grandchildren of Carrier child" })).getByText("Failed grandchild"),
     ).toBeDefined();
@@ -229,10 +229,10 @@ describe("ThreadInbox", () => {
       threads: [
         thread({ id: "parent", title: "Parent" }),
         thread({
-          id: "working",
-          title: "Working child",
+          id: "waiting",
+          title: "Waiting child",
           parentThreadId: "parent",
-          indicator: "runtime",
+          indicator: "waiting-for-input",
         }),
       ],
       rpc: {
@@ -275,6 +275,7 @@ describe("ThreadInbox", () => {
       },
     });
 
+    fireEvent.click(await screen.findByRole("button", { name: /2 child threads/ }));
     await waitFor(() => {
       const rows = within(screen.getByRole("list", { name: "Child threads" })).getAllByText(/child$/);
       expect(rows.map((row) => row.textContent)).toEqual(["New child", "Old child"]);
@@ -310,6 +311,7 @@ describe("ThreadInbox", () => {
       },
     });
 
+    fireEvent.click(await screen.findByRole("button", { name: /2 child threads/ }));
     await waitFor(() => {
       const childList = screen.getByRole("list", { name: "Child threads" });
       const markOf = (name: string) =>

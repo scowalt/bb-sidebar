@@ -157,8 +157,6 @@ export function ThreadCard({
     setIsRenaming(editing);
     onRenamingChange?.(editing);
   };
-  // Collapsed cards leave their child rows behind the expansion badge.
-  const showChildrenWhenCollapsed = showRunningChildrenWhenCollapsed && !compact;
   const isBot = thread.providerId === BOTS_PROVIDER_ID;
   const titleFirst = isBot || !showProject;
   const showLastLine = showEnvironment && (!isBot || showProject);
@@ -489,7 +487,7 @@ export function ThreadCard({
               id={childListId}
               threads={childThreads}
               expanded={childrenExpanded}
-              showRunningChildrenWhenCollapsed={showChildrenWhenCollapsed}
+              showRunningChildrenWhenCollapsed={showRunningChildrenWhenCollapsed}
               parentProjectId={thread.projectId}
             />
           ) : null}

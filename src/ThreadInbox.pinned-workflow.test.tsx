@@ -174,7 +174,7 @@ it("tears down a hidden child's read and keeps exactly one read for a child stil
     threads: [
       thread({ id: "parent", title: "Parent", isPinned: true }),
       thread({ id: "quiet", title: "Quiet child", parentThreadId: "parent" }),
-      thread({ id: "visible", title: "Visible child", parentThreadId: "parent", indicator: "runtime" }),
+      thread({ id: "visible", title: "Visible child", parentThreadId: "parent", indicator: "waiting-for-input" }),
     ],
     projects: [],
     rpc: {

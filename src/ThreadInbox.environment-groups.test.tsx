@@ -163,27 +163,27 @@ it.each([null, "a"])(
         thread({ id: "b", title: "Other root", environment: worktree("search") }),
         thread({
           id: "child",
-          title: "Working child",
+          title: "Waiting child",
           parentThreadId: "a",
-          indicator: "runtime",
+          indicator: "waiting-for-input",
         }),
       ],
     });
     const header = screen.getByRole("button", { name: "search (2)" });
-    expect(screen.getByText("Working child")).toBeDefined();
+    expect(screen.getByText("Waiting child")).toBeDefined();
 
     fireEvent.click(header);
     expect(header.getAttribute("aria-expanded")).toBe("false");
-    expect(header.getAttribute("aria-label")).toBe(activeThreadId ? "search (2)" : "search (2), 1 working");
+    expect(header.getAttribute("aria-label")).toBe(activeThreadId ? "search (2)" : "search (2), 1 need you");
     expect(Boolean(screen.queryByRole("link", { name: "Parent" }))).toBe(activeThreadId === "a");
     expect(screen.queryByRole("link", { name: "Other root" })).toBeNull();
-    expect(screen.queryByText("Working child")).toBeNull();
+    expect(screen.queryByText("Waiting child")).toBeNull();
 
     fireEvent.click(header);
     expect(header.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("link", { name: "Parent" })).toBeDefined();
     expect(screen.getByRole("link", { name: "Other root" })).toBeDefined();
-    expect(screen.getByText("Working child")).toBeDefined();
+    expect(screen.getByText("Waiting child")).toBeDefined();
   },
 );
 
@@ -207,7 +207,7 @@ it.each(["keyboard", "pointer"])("reorders flat rows in the collapsed Active she
       thread({ id: "b", title: "Search review", environment: worktree("search") }),
       thread({ id: "c", title: "Menu implementation", environment: worktree("menus") }),
       thread({ id: "d", title: "Menu review", environment: worktree("menus") }),
-      thread({ id: "child", title: "Working child", parentThreadId: "c", indicator: "runtime" }),
+      thread({ id: "child", title: "Waiting child", parentThreadId: "c", indicator: "waiting-for-input" }),
     ],
   });
   await waitFor(() => expect(rendered.rpcCalls.some((call) => call.method === "listInboxOrder")).toBe(true));
@@ -244,10 +244,10 @@ it.each([false, true].flatMap((enabled) => ["keyboard", "pointer"].map((gesture)
       ...["x", "c", "y"].map((id) =>
         thread({
           id: `child-${id}`,
-          title: `Working child of ${id}`,
+          title: `Waiting child of ${id}`,
           projectId: id === "c" ? "proj_1" : "other",
           parentThreadId: id,
-          indicator: "runtime",
+          indicator: "waiting-for-input",
         }),
       ),
     ];
