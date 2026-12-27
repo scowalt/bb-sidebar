@@ -1,5 +1,6 @@
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
+  Archive02Icon,
   ArrowDown01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
@@ -25,6 +26,7 @@ import {
   GitBranchIcon,
   GitPullRequestIcon,
   HelpCircleIcon,
+  HistoryIcon,
   Loading03Icon,
   Megaphone01Icon,
   PauseCircleIcon,
@@ -44,6 +46,7 @@ import {
 import { cn } from "../lib/utils";
 
 const ICON_MAP = {
+  Archive: Archive02Icon,
   ArrowTurnBackward: ArrowTurnBackwardIcon,
   ArrowUpDown: ArrowUpDownIcon,
   Clean: BrushCleaningIcon,
@@ -65,6 +68,7 @@ const ICON_MAP = {
   FolderGit: FolderGitIcon,
   GitBranch: GitBranchIcon,
   GitPullRequest: GitPullRequestIcon,
+  History: HistoryIcon,
   ListTodo: CheckListIcon,
   Loading: Loading03Icon,
   Mail: Mail01Icon,
