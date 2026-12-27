@@ -173,7 +173,6 @@ export function ChildThreadBadge({
 type ChildThreadListProps = {
   threads: readonly PluginSidebarThread[];
   id?: string;
-  /** When false, only children on the path to the active descendant show. */
   expanded?: boolean;
   showRunningChildrenWhenCollapsed?: boolean;
   /** The project of the thread these children hang from. */
@@ -190,14 +189,14 @@ export function ChildThreadList(props: ChildThreadListProps) {
   const {
     threads,
     childrenByParent,
-    activeThreadId,
+    retainedThreadId,
     expanded = true,
     showRunningChildrenWhenCollapsed = false,
   } = inputs;
   const isWorking = useWorkingForDisplay();
   const visibleThreads = expanded
     ? threads.filter((thread) => !thread.isArchived)
-    : collapsedChildThreads(threads, childrenByParent, activeThreadId, showRunningChildrenWhenCollapsed, isWorking);
+    : collapsedChildThreads(threads, childrenByParent, retainedThreadId, showRunningChildrenWhenCollapsed, isWorking);
   if (!expanded && visibleThreads.length === 0) return null;
   return <ChildThreadRows {...inputs} visibleThreads={visibleThreads} isWorking={isWorking} />;
 }
@@ -207,6 +206,7 @@ function ChildThreadRows({
   now,
   id,
   activeThreadId,
+  retainedThreadId,
   showRunningChildrenWhenCollapsed = false,
   parentProjectId,
   onThreadOpen,
@@ -248,7 +248,7 @@ function ChildThreadRows({
         : collapsedChildThreads(
             descendants,
             childrenByParent,
-            activeThreadId,
+            retainedThreadId,
             showRunningChildrenWhenCollapsed,
             isWorking,
           );

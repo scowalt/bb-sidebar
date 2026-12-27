@@ -157,7 +157,7 @@ export function InboxList({
           now={now}
           childrenExpanded={expandedChildParentIds.has(thread.id)}
           detail={!showProject && row.group === "current" ? INBOX_GROUP_LABELS[shelf] : undefined}
-          projectAfterTitle={showProject}
+          inboxView={showProject ? "search" : "list"}
         />
       );
     }

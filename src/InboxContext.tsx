@@ -251,12 +251,16 @@ export function useInboxChildList<T extends InboxChildListInputs>(props: T) {
   const activity = useContext(InboxActivityContext);
   const childrenByParent = props.childrenByParent ?? requireInboxContext(environment).childrenByParentId;
   const onThreadOpen = props.onThreadOpen ?? requireInboxContext(actions).onNavigate;
+  const activeThreadId = props.activeThreadId !== undefined ? props.activeThreadId : activity?.activeThreadId;
+  const settings = environment?.sidebarSettings;
   return {
     ...props,
     childrenByParent,
     settledThreadIds: environment?.settledThreadIds ?? null,
     onThreadOpen,
     now: props.now ?? activity?.now,
-    activeThreadId: props.activeThreadId !== undefined ? props.activeThreadId : activity?.activeThreadId,
+    activeThreadId,
+    retainedThreadId:
+      settings?.threadDisplay === "inbox" && !settings.showRunningChildrenWhenCollapsed ? null : activeThreadId,
   };
 }
