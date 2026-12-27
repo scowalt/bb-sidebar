@@ -20,6 +20,16 @@ describe("projectMonogramLetter", () => {
   });
 });
 
+it.each([
+  ["mission-control", "MC"],
+  ["bb-plugin-usage-pace", "UP"],
+  ["ScoBot", "SB"],
+  ["Personal", "P"],
+  ["", "#"],
+])("uses up to two initials for %j in Inbox", (name, initials) => {
+  expect(projectMonogramLetter(name, 2)).toBe(initials);
+});
+
 describe("projectMonogramColor", () => {
   it("is stable for a name, ignoring case and outer spaces", () => {
     expect(projectMonogramColor("bb-sidebar")).toBe(projectMonogramColor(" BB-Sidebar "));
