@@ -140,6 +140,7 @@ export const SlimRow = memo(function SlimRow({
                 // Positioned, so the chip sits above the row's full-bleed link.
                 <span className="pointer-events-none relative flex shrink-0 items-center">
                   <ChildThreadBadge
+                    variant={inboxView ? "arrow" : "badge"}
                     threads={childThreads}
                     childrenByParent={childrenByParentId}
                     expanded={childrenExpanded}
