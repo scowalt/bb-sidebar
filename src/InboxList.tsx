@@ -23,7 +23,7 @@ import { isWorkingTree } from "./working-tree";
 
 type InboxSection = InboxGroup | "background" | "later";
 
-const INITIALLY_OPEN: readonly InboxSection[] = ["attention", "current", "pinned", "working"];
+const INITIALLY_OPEN: readonly InboxSection[] = ["attention", "pinned", "working"];
 const RESULT_PAGE_SIZE = 50;
 const BACKGROUND_GROUPS = ["working", "queued"] as const;
 const LATER_GROUPS = [
@@ -42,7 +42,6 @@ type ShelfRows = { threads: readonly PluginSidebarThread[] };
 
 export function InboxList({
   shelves,
-  selectedId,
   activeSortMode,
   renderActiveThread,
   query,
@@ -51,7 +50,6 @@ export function InboxList({
   attentionParentIds,
 }: {
   shelves: Record<"pinned" | "inbox" | "working" | "inactive" | "snoozed" | "parked" | "settled", ShelfRows>;
-  selectedId: string | null;
   activeSortMode: ActiveSortMode;
   renderActiveThread: ReturnType<typeof createInboxThreadRenderer>;
   query: string | null;
@@ -101,13 +99,12 @@ export function InboxList({
   const liveGroups = useMemo(
     () =>
       layoutInbox(entries, {
-        selectedId,
         held,
         childrenByParent: childrenByParentId,
         isBusy: (thread) =>
           isWorkingTree(thread, childrenByParentId.get(thread.id) ?? [], childrenByParentId, isWorking),
       }),
-    [entries, selectedId, held, childrenByParentId, isWorking],
+    [entries, held, childrenByParentId, isWorking],
   );
   const [dragStart, setDragStart] = useState<{
     groups: typeof liveGroups;
@@ -156,7 +153,6 @@ export function InboxList({
           shelf={shelf}
           now={now}
           childrenExpanded={expandedChildParentIds.has(thread.id)}
-          detail={!showProject && row.group === "current" ? INBOX_GROUP_LABELS[shelf] : undefined}
           inboxView={showProject ? "search" : "list"}
         />
       );
@@ -233,14 +229,6 @@ export function InboxList({
         {rowList(groups.attention)}
       </InboxGroupSection>
       <InboxGroupSection
-        label={INBOX_GROUP_LABELS.current}
-        level="top"
-        count={groups.current.length}
-        {...disclosure("current")}
-      >
-        {rowList(groups.current)}
-      </InboxGroupSection>
-      <InboxGroupSection
         label={INBOX_GROUP_LABELS.pinned}
         icon="Pin"
         level="top"
@@ -252,6 +240,17 @@ export function InboxList({
       </InboxGroupSection>
       {backgroundCount + groups.recent.length + laterCount > 0 || draggingSubagent ? (
         <div className="mt-3 border-t border-sidebar-border pt-1">
+          <InboxGroupSection
+            label={INBOX_GROUP_LABELS.recent}
+            icon="History"
+            level="lower"
+            count={groups.recent.length}
+            detachesSubagents
+            hasNews={hasNews(groups.recent)}
+            {...disclosure("recent")}
+          >
+            {rowList(groups.recent)}
+          </InboxGroupSection>
           <InboxGroupSection
             label="Background"
             icon="Pulse"
@@ -272,17 +271,6 @@ export function InboxList({
                 </InboxGroupSection>
               ))}
             </div>
-          </InboxGroupSection>
-          <InboxGroupSection
-            label={INBOX_GROUP_LABELS.recent}
-            icon="History"
-            level="lower"
-            count={groups.recent.length}
-            detachesSubagents
-            hasNews={hasNews(groups.recent)}
-            {...disclosure("recent")}
-          >
-            {rowList(groups.recent)}
           </InboxGroupSection>
           <InboxGroupSection
             label="Later & settled"
