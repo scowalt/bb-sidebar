@@ -319,6 +319,39 @@ describe("Inbox groups", () => {
     expect(children[0]!.getAttribute("aria-label")).toContain("Open child");
   });
 
+  it.each(["live", "settled"])("hides the open child on %s parent collapse with alerts off", async (state) => {
+    await renderInbox([recent({ id: "parent", title: "Parent" }), listedChild({ id: "child", title: "Open child" })], {
+      activeThreadId: "child",
+      settings: { showRunningChildrenWhenCollapsed: false },
+      rows: state === "settled" ? [shelfRow("parent", { settledAt: AFTER_ACTIVITY() })] : [],
+    });
+    const open = within(region("Open thread"));
+    if (state === "settled") await open.findByRole("button", { name: "Un-settle thread" });
+    const badge = open.getByRole("button", { name: "1 child thread" });
+    fireEvent.click(badge);
+    expect(open.getByRole("link", { name: /Open child thread: Open child/, current: "page" })).toBeDefined();
+    fireEvent.click(badge);
+    expect(open.queryByRole("list", { name: "Child threads" })).toBeNull();
+  });
+
+  it("hides the open grandchild when its own disclosure closes with child alerts off", async () => {
+    await renderInbox(
+      [
+        recent({ id: "parent", title: "Parent" }),
+        listedChild({ id: "child", title: "Child" }),
+        listedChild({ id: "grandchild", title: "Open grandchild", parentThreadId: "child" }),
+      ],
+      { activeThreadId: "grandchild", settings: { showRunningChildrenWhenCollapsed: false } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "1 child thread" }));
+    const disclosure = screen.getByRole("button", { name: "Show 1 grandchild thread for Child" });
+    fireEvent.click(disclosure);
+    expect(screen.getByRole("link", { name: /^Open grandchild thread:/, current: "page" })).toBeDefined();
+    fireEvent.click(disclosure);
+    expect(screen.queryByText("Open grandchild")).toBeNull();
+    expect(screen.getByText("Child")).toBeDefined();
+  });
+
   it("leaves an open pinned thread in Pinned", async () => {
     await renderInbox([recent({ id: "pin", title: "Open pin", isPinned: true })], { activeThreadId: "pin" });
 
