@@ -7,6 +7,10 @@
 - Collapsed child lists show failures, requests for input and subagents marked unread. Working subagents still count toward the badge. Expand the list to see them.
 - Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
 
+### Added
+
+- **Inbox thread display** — In **Settings → BB Sidebar → Appearance**, choose **Inbox** to put questions and failures above the open thread and your pins. Open **Background → Queued** for waiting messages, or search by thread, subagent, project or status without opening a group. Inactive, snoozed, parked and settled threads stay under **Later & settled**.
+
 ### Improved
 
 - **Settle from a compact row** — Hover over a one-line thread and the Settle button takes the place of its provider icon. Touch screens show both.

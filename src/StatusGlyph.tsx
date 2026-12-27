@@ -202,6 +202,10 @@ export function CompactStatusOrTime({
       </>
     );
   }
+  return <StatusWithHoverAction hoverAction={hoverAction}>{content}</StatusWithHoverAction>;
+}
+
+export function StatusWithHoverAction({ hoverAction, children }: { hoverAction: ReactNode; children: ReactNode }) {
   return (
     <span
       data-status-swap=""
@@ -212,7 +216,7 @@ export function CompactStatusOrTime({
       <span className="absolute inset-y-0 -right-0.5 flex items-center [@media(hover:none)]:static">{hoverAction}</span>
       {/* Faded, not removed: assistive tech still reads the status. */}
       <span className="flex items-center transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:group-hover/card:opacity-0 [@media(hover:hover)]:group-has-[:focus-visible]/status-swap:opacity-0">
-        {content}
+        {children}
       </span>
     </span>
   );
