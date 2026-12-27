@@ -9,6 +9,7 @@
 - Inbox opens **Recent** by default above **Background**. Opening a thread highlights it in place instead of moving it to the top.
 - Inbox rows show the project icon or initials beside the title. Long titles wrap to a second line.
 - In Inbox, turn off **Show children that need attention** to hide all child rows until you expand their parent, even when a child is open. Questions and failures still flag the parent under **Needs you**.
+- A subagent waiting for an automatic retry no longer puts its parent in **Needs you**. Questions and failures without a retry still appear there.
 - With child alerts on, collapsed lists show failures, requests for input and subagents marked unread. Working subagents still count toward the badge. Expand the list to see them.
 - Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
 

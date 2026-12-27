@@ -310,9 +310,7 @@ export function threadStatusLabel(
  * errored, its retry waiting in the queue, nothing running and nothing asked,
  * so a lookup answered a moment before the retry was sent cannot relabel the
  * running turn. When bb gives up it leaves no retry, and the row reads
- * "Failed" again; a retry that failed to send keeps today's wording. Read
- * state and placement are unchanged: the thread still counts as failed for
- * its shelf and its parent's rollup.
+ * "Failed" again; a retry that failed to send keeps today's wording.
  *
  * The time stays off the row: the 80px slot cuts "Retrying at 11:30am".
  */
