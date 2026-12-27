@@ -155,7 +155,6 @@ describe("Inbox groups", () => {
       recent({ id: "busy", title: "Building", ...working }),
       recent({ id: "wait", title: "Waiting", queuedWork: "waiting" }),
     ]);
-    toggle("Recent");
     toggle("Background");
     toggle("Queued");
     const scroller = region("Recent").closest("[data-list-motion-scroller]")!;
@@ -176,7 +175,7 @@ describe("Inbox groups", () => {
     }
   });
 
-  it("keeps Pinned open and folds Recent, Background and Later even with a working thread selected", async () => {
+  it("opens Pinned and Recent but folds Background and Later even with a working thread selected", async () => {
     const tomorrow = Date.now() + 86_400_000;
     await renderInbox(
       [
@@ -204,7 +203,9 @@ describe("Inbox groups", () => {
 
     expect(titles("Pinned")).toEqual(["Pinned one"]);
     expect(expanded("Pinned")).toBe(true);
-    expect([expanded("Recent"), expanded("Background"), expanded("Later & settled")]).toEqual([false, false, false]);
+    expect([expanded("Recent"), expanded("Background"), expanded("Later & settled")]).toEqual([true, false, false]);
+    expect(titles("Recent")).toEqual(["Unread one"]);
+    toggle("Recent");
     expect(rowLinks()).toHaveLength(1);
     expect(within(region("Recent")).getByRole("img", { name: "Unread" })).toBeDefined();
 
@@ -284,6 +285,7 @@ describe("Inbox groups", () => {
       rows: [shelfRow("woke", { snoozedUntil: Date.now() - 1_000, snoozedAt: AFTER_ACTIVITY() })],
     });
 
+    toggle("Recent");
     await within(region("Recent")).findByRole("img", { name: "Unread" });
     toggle("Recent");
     expect(within(row("Back from a snooze")).getByRole("button", { name: "Dismiss Woke marker" })).toBeDefined();
@@ -309,7 +311,7 @@ describe("Inbox groups", () => {
       ],
     ] as const)("marks %s for an unread %s while it is closed", async (group, _depth, children) => {
       await renderInbox([recent({ id: "parent", title: "Parent", isPinned: group === "Pinned" }), ...children]);
-      if (expanded(group)) toggle(group);
+      toggle(group);
 
       expect(unreadDot(group)).not.toBeNull();
       toggle(group);
@@ -358,7 +360,6 @@ describe("Inbox groups", () => {
       { activeThreadId: "c1" },
     );
 
-    toggle("Recent");
     expect(titles("Recent")).toEqual(["Parent of open"]);
     const children = within(childList("Parent of open")!).getAllByRole("link");
     expect(children.map((link) => link.getAttribute("aria-current"))).toEqual(["page"]);
@@ -375,7 +376,7 @@ describe("Inbox groups", () => {
       await screen.findByRole("region", { name: "Later & settled" });
       toggle("Later & settled");
       toggle("Settled");
-    } else toggle("Recent");
+    }
     const open = within(region(state === "settled" ? "Settled" : "Recent"));
     expect(open.queryByRole("list", { name: "Child threads" })).toBeNull();
     const arrow = open.getByRole("button", { name: "1 child thread", expanded: false });
@@ -398,7 +399,6 @@ describe("Inbox groups", () => {
       ],
       { activeThreadId: "grandchild", settings: { showRunningChildrenWhenCollapsed: false } },
     );
-    toggle("Recent");
     fireEvent.click(screen.getByRole("button", { name: "1 child thread" }));
     const disclosure = screen.getByRole("button", { name: "Show 1 grandchild thread for Child" });
     fireEvent.click(disclosure);
@@ -470,7 +470,6 @@ describe("Inbox groups", () => {
   it("opens a row's menu with the classic list's actions", async () => {
     await renderInbox([recent({ id: "open", title: "Menu row" })], { activeThreadId: "open" });
 
-    toggle("Recent");
     fireEvent.contextMenu(screen.getByRole("link", { name: "Menu row" }));
     const menu = await screen.findByRole("menu", { name: "Thread actions" });
     for (const item of ["Park thread", "Settle", "Archive", "Rename"])
@@ -480,7 +479,6 @@ describe("Inbox groups", () => {
   it("keeps a row in its group while it is being renamed", async () => {
     const threads = [recent({ id: "recent", title: "Renaming me" })];
     const rendered = await renderInbox(threads);
-    toggle("Recent");
     fireEvent.doubleClick(screen.getByRole("link", { name: "Renaming me" }));
     const input = screen.getByRole("textbox", { name: "Rename Renaming me" });
     fireEvent.change(input, { target: { value: "Half typed" } });
@@ -505,7 +503,6 @@ describe("Inbox swipe to settle", () => {
     const settle = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING, undoToken }));
     const unsettle = vi.fn(() => ({ ok: true }));
     const rendered = await renderInbox([recent({ id: "notes", title: "Notes" })], { rpc: { settle, unsettle } });
-    toggle("Recent");
     const link = screen.getByRole("link", { name: "Notes" });
     const end = { ...touch, clientX: 70 };
     fireEvent.pointerDown(link, touch);
@@ -523,7 +520,6 @@ describe("Inbox swipe to settle", () => {
   it("ignores short, reversed, vertical, cancelled and mouse drags and keeps taps working", async () => {
     const settle = vi.fn();
     const rendered = await renderInbox([recent({ id: "notes", title: "Notes" })], { rpc: { settle } });
-    toggle("Recent");
     const link = screen.getByRole("link", { name: "Notes" });
     for (const [pointerType, clientX, clientY, releaseX] of [
       ["touch", 170, 40, 170],
@@ -588,7 +584,6 @@ describe("a failure already read", () => {
     };
     show("open", listed(readFailure), "build");
     await screen.findByRole("region", { name: "Recent" });
-    toggle("Recent");
     expect(within(region("Recent")).getByRole("link", { name: "Broken build", current: "page" })).toBeDefined();
     expect(within(row("Broken build")).getByLabelText("Thread failed")).toBeDefined();
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
@@ -596,6 +591,7 @@ describe("a failure already read", () => {
     show("left", listed(readFailure), "other");
     await screen.findByRole("region", { name: "Recent" });
     expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull();
+    toggle("Recent");
     expect(within(region("Recent")).queryByRole("img", { name: "Unread" })).toBeNull();
     toggle("Recent");
     expect(within(row("Broken build")).getByLabelText("Thread failed")).toBeDefined();
@@ -605,7 +601,6 @@ describe("a failure already read", () => {
 
     show("recovered", listed({ status: "idle" }), "build");
     await screen.findByRole("region", { name: "Recent" });
-    toggle("Recent");
     expect(within(region("Recent")).getByRole("link", { name: "Broken build", current: "page" })).toBeDefined();
     expect(within(row("Broken build")).queryByLabelText("Thread failed")).toBeNull();
     search("failed");
@@ -703,7 +698,7 @@ describe("dragging a subagent onto Recent", () => {
       ]),
     );
     expect(armed()).toHaveLength(0);
-    if (!expanded("Recent")) toggle("Recent");
+    expect(expanded("Recent")).toBe(true);
     expect(titles("Recent").sort()).toEqual(["Child", "Other"]);
     expect(titles("Pinned")).toEqual(["Parent"]);
     expect(rendered.rpcCalls.filter(({ method }) => /reorder|^pin/i.test(method))).toEqual([]);
@@ -739,7 +734,6 @@ describe("dragging a subagent onto Recent", () => {
     vi.mocked(document.elementFromPoint).mockReturnValue(heading("Recent"));
     again.drop();
     await waitFor(() => expect(setThreadParent).toHaveBeenCalledTimes(1));
-    toggle("Recent");
     expect(titles("Recent")).toEqual(["Child"]);
   });
 
@@ -774,8 +768,7 @@ describe("dragging a subagent onto Recent", () => {
       const snapshot = vi.spyOn(sdk, "useSidebarThreads").mockImplementation(() => ({ ...useSnapshot(), threads }));
       onTestFinished(() => snapshot.mockRestore());
       const rendered = await renderInbox(initial, { rpc: { setThreadParent } });
-      if (!screen.queryByRole("link", { name: "Parent" }))
-        toggle(screen.queryByRole("region", { name: "Recent" }) ? "Recent" : "Background");
+      if (!screen.queryByRole("link", { name: "Parent" })) toggle("Background");
       const { drop } = startDrag(openChild(), document.body);
       const lines = () => [...document.querySelectorAll("section > div > button, section li")];
       const pointerLine = lines().indexOf(heading("Recent"));

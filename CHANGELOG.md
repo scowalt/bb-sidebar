@@ -34,8 +34,8 @@
 - In Inbox, turn off **Show children that need attention** to hide all child rows until you expand their parent, even when a child is open. Questions and failures still flag the parent under **Needs you**.
 - With child alerts on, collapsed lists show failures, requests for input and subagents marked unread. Working subagents still count toward the badge. Expand the list to see them.
 - Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
-- Inbox lists **Recent** above **Background**. Opening a thread highlights it in place instead of moving it to the top.
 - In Inbox, a small arrow beside each parent replaces the child count that appeared on hover. Click the arrow to show or hide child threads.
+- Inbox opens **Recent** by default above **Background**. Opening a thread highlights it in place instead of moving it to the top.
 
 ## [0.3.30] - 2026-12-27
 

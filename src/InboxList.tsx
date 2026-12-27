@@ -23,7 +23,7 @@ import { isWorkingTree } from "./working-tree";
 
 type InboxSection = InboxGroup | "background" | "later";
 
-const INITIALLY_OPEN: readonly InboxSection[] = ["attention", "pinned", "working"];
+const INITIALLY_OPEN: readonly InboxSection[] = ["attention", "pinned", "recent", "working"];
 const RESULT_PAGE_SIZE = 50;
 const BACKGROUND_GROUPS = ["working", "queued"] as const;
 const LATER_GROUPS = [
