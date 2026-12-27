@@ -114,12 +114,14 @@ function ChildThreadDots({ threads }: { threads: readonly PluginSidebarThread[] 
 }
 
 export function ChildThreadBadge({
+  variant,
   threads,
   childrenByParent,
   expanded,
   controls,
   onToggle,
 }: {
+  variant: "arrow" | "badge";
   threads: readonly PluginSidebarThread[];
   /** When given, descendants count toward the status rollup (not the count). */
   childrenByParent?: ReadonlyMap<string, readonly PluginSidebarThread[]>;
@@ -134,39 +136,50 @@ export function ChildThreadBadge({
     childrenByParent ? childSubtree(visibleThreads, childrenByParent) : visibleThreads,
     isWorking,
   );
-  const tooltip = `${count} child thread${count === 1 ? "" : "s"}${childStatusPhrase(summary)}`;
-
+  const label = `${count} child thread${count === 1 ? "" : "s"}${childStatusPhrase(summary)}`;
+  const arrow = variant === "arrow";
+  const button = (
+    <button
+      type="button"
+      data-thread-control="child-badge"
+      aria-label={label}
+      aria-expanded={expanded}
+      aria-controls={controls}
+      data-child-status={summary.dominant ?? undefined}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onToggle();
+      }}
+      className={cn(
+        "pointer-events-auto flex shrink-0 items-center outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        arrow
+          ? "size-6 justify-center rounded text-muted-foreground hover:text-foreground"
+          : ["h-5 gap-1 rounded-full px-1.5 text-xs font-medium", childStatusBadgeClass(summary.dominant)],
+      )}
+    >
+      {arrow ? (
+        <Icon name={expanded ? "ChevronDown" : "ChevronRight"} className="size-3.5" aria-hidden />
+      ) : (
+        <>
+          <ChildThreadDots threads={threads} />
+          <span className="tabular-nums">{count}</span>
+          {summary.dominant ? (
+            <StatusGlyph
+              indicator={childStatusIndicator(summary.dominant)}
+              label={null}
+              className="size-3 text-current"
+            />
+          ) : null}
+          <Icon name={expanded ? "ChevronUp" : "ChevronDown"} className="size-3" aria-hidden />
+        </>
+      )}
+    </button>
+  );
+  if (arrow) return button;
   return (
-    <Tooltip label={tooltip} side="bottom">
-      <button
-        type="button"
-        data-thread-control="child-badge"
-        aria-label={tooltip}
-        aria-expanded={expanded}
-        aria-controls={controls}
-        data-child-status={summary.dominant ?? undefined}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onToggle();
-        }}
-        className={cn(
-          "pointer-events-auto flex h-5 shrink-0 items-center gap-1 rounded-full px-1.5 text-xs font-medium",
-          "outline-none focus-visible:ring-1 focus-visible:ring-ring",
-          childStatusBadgeClass(summary.dominant),
-        )}
-      >
-        <ChildThreadDots threads={threads} />
-        <span className="tabular-nums">{count}</span>
-        {summary.dominant ? (
-          <StatusGlyph
-            indicator={childStatusIndicator(summary.dominant)}
-            label={null}
-            className="size-3 text-current"
-          />
-        ) : null}
-        <Icon name={expanded ? "ChevronUp" : "ChevronDown"} className="size-3" aria-hidden />
-      </button>
+    <Tooltip label={label} side="bottom">
+      {button}
     </Tooltip>
   );
 }

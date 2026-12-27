@@ -377,10 +377,14 @@ describe("Inbox groups", () => {
     } else toggle("Recent");
     const open = within(region(state === "settled" ? "Settled" : "Recent"));
     expect(open.queryByRole("list", { name: "Child threads" })).toBeNull();
-    const badge = open.getByRole("button", { name: "1 child thread" });
-    fireEvent.click(badge);
+    const arrow = open.getByRole("button", { name: "1 child thread", expanded: false });
+    expect(arrow.textContent).toBe("");
+    expect(arrow.querySelector('[data-icon="ChevronRight"]')).not.toBeNull();
+    fireEvent.click(arrow);
+    expect(arrow.querySelector('[data-icon="ChevronDown"]')).not.toBeNull();
     expect(open.getByRole("link", { name: /Open child thread: Open child/, current: "page" })).toBeDefined();
-    fireEvent.click(badge);
+    fireEvent.click(arrow);
+    expect(arrow.getAttribute("aria-expanded")).toBe("false");
     expect(open.queryByRole("list", { name: "Child threads" })).toBeNull();
   });
 
@@ -841,6 +845,15 @@ describe("Inbox search", () => {
     search("nothing like this");
     expect(results()).toEqual([]);
     expect(screen.getByText("No matches. Try another thread or project.")).toBeDefined();
+  });
+
+  it("keeps a parent's child count accessible but off the row in search", async () => {
+    await renderInbox(threads());
+    search("Atlas");
+    const arrow = within(row("Importer")).getByRole("button", { name: /^1 child thread/, expanded: false });
+    expect(arrow.textContent).toBe("");
+    expect(arrow.querySelector('[data-icon="ChevronRight"]')).not.toBeNull();
+    expect(within(row("Release notes")).queryByRole("button", { name: /child thread/ })).toBeNull();
   });
 
   it("shows a result's title before its project, for live and shelved threads", async () => {
