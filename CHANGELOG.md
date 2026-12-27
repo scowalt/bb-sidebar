@@ -27,6 +27,7 @@
 - **Drag a child out in any Active view** — When Active is sorted or grouped by project, you can now pull a child thread out of its parent by dropping it between threads, on a project or worktree heading, or on the blank space below the list. Before, only the **Active** heading accepted it. To nest it under another thread instead, drop it on the middle of that thread. [#125](https://github.com/yusuf8834/bb-sidebar/pull/125) · [#127](https://github.com/yusuf8834/bb-sidebar/pull/127)
 - **Archive settled threads** no longer archives Bots, which paused their scheduled tasks. A thread with a Bot among its children stays too.
 - Opening the sidebar with hundreds of settled threads is faster. It draws right away from a saved list of up to 2,000 threads. When that list is missing or may be incomplete, the sidebar waits up to five seconds for thread states before drawing Active. [#116](https://github.com/yusuf8834/bb-sidebar/pull/116) by [@Kacep91](https://github.com/Kacep91)
+- The **Woke** marker clears when you focus a thread, even if you don’t click its sidebar row.
 
 ### Changed
 
