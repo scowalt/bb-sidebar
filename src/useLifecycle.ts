@@ -167,7 +167,8 @@ export function useLifecycle(
   const randomNoticeShown = useRef(false);
   // Use the open thread, including navigation from search and other panes.
   // A stale cached token cannot dismiss a later return on another device.
-  const returnToken = activeThreadId ? rows.get(activeThreadId)?.returnToken : undefined;
+  const activeRow = activeThreadId ? rows.get(activeThreadId) : undefined;
+  const returnToken = activeRow?.returnToken;
   useEffect(() => {
     if (!activeThreadId || !returnToken) return;
     void rpc.call("acknowledgeReturn", { threadId: activeThreadId, returnToken }).catch(() => {
@@ -194,7 +195,7 @@ export function useLifecycle(
   const failingKey = [...askingThreadsByThread(threads, hasFailed).keys()].sort().join("\n");
   const failingIds = useMemo(() => new Set(failingKey === "" ? [] : failingKey.split("\n")), [failingKey]);
 
-  const inFlightThreadIds = useRef(new Set<string>());
+  const inFlight = useRef(new Map<string, LifecycleMutation>());
   // Read at error time, so the API below keeps its identity across thread updates.
   const latestThreads = useRef(threads);
   latestThreads.current = threads;
@@ -219,7 +220,7 @@ export function useLifecycle(
     return () => clearTimeout(timer);
   }, [now, rows]);
 
-  return useMemo<LifecycleApi>(() => {
+  const lifecycle = useMemo<LifecycleApi>(() => {
     const scheduledSendAt = (thread: PluginSidebarThread) => recovery?.scheduledSends[thread.id];
     const waitsOnlyOnScheduled = (thread: PluginSidebarThread) =>
       waitsOnlyOnScheduledSends(thread.queuedWork, scheduledSendAt(thread), now);
@@ -252,8 +253,8 @@ export function useLifecycle(
         });
         return false;
       }
-      if (inFlightThreadIds.current.has(threadId)) return false;
-      inFlightThreadIds.current.add(threadId);
+      if (inFlight.current.has(threadId)) return false;
+      inFlight.current.set(threadId, method);
       const moveVersion = (moveVersions.current.get(threadId) ?? 0) + 1;
       moveVersions.current.set(threadId, moveVersion);
       const isCurrent = () => moveVersions.current.get(threadId) === moveVersion;
@@ -310,7 +311,7 @@ export function useLifecycle(
         });
         return false;
       } finally {
-        inFlightThreadIds.current.delete(threadId);
+        inFlight.current.delete(threadId);
       }
 
       // Capture the server's revision before the next list refresh. Never
@@ -450,4 +451,14 @@ export function useLifecycle(
       snooze: (threadId, snoozedUntil) => mutate({ method: "snooze", threadId, snoozedUntil }),
     };
   }, [askingParentIds, askers, failingIds, now, rows, rpc, recovery]);
+
+  const snoozed = activeRow?.revision ? threads.find((thread) => thread.id === activeThreadId) : undefined;
+  const wakeRevision = snoozed && lifecycle.wokeFor(snoozed) ? activeRow?.revision : undefined;
+  useEffect(() => {
+    if (!activeThreadId || !wakeRevision || inFlight.current.get(activeThreadId) === "acknowledgeWake") return;
+    void rpc.call("acknowledgeWake", { threadId: activeThreadId, expectedRevision: wakeRevision }).catch(() => {
+      // A click or another window may already have dismissed this revision.
+    });
+  }, [activeThreadId, wakeRevision, rpc]);
+  return lifecycle;
 }
