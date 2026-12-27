@@ -56,18 +56,14 @@ async function isMissingIcon(url: string): Promise<boolean> {
   }
 }
 
-/**
- * A letter on a stable colour, for a project with no icon (or one still
- * loading). One letter: two would be about five pixels wide each at row size.
- * CSS draws the letter from `data-letter`, so like the icon it stands in for
- * it stays out of the row's text, copy, and find-in-page.
- */
 export function ProjectMonogram({
   name,
   className,
   projectId,
+  letters = 1,
 }: {
   name: string;
+  letters?: 1 | 2;
   className?: string;
   projectId?: string;
 }) {
@@ -75,7 +71,7 @@ export function ProjectMonogram({
   return (
     <span
       aria-hidden="true"
-      data-letter={projectMonogramLetter(name)}
+      data-letter={projectMonogramLetter(name, letters)}
       style={color}
       className={cn(
         "bb-sidebar-monogram flex size-3.5 shrink-0 items-center justify-center rounded-[3px] text-[8px] font-semibold leading-none",

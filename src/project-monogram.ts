@@ -22,11 +22,16 @@ function words(name: string): string[] {
     .filter(Boolean);
 }
 
-/** The one letter that stands for a project without an icon. */
-export function projectMonogramLetter(name: string): string {
+export function projectMonogramLetter(name: string, limit: 1 | 2 = 1): string {
   const all = words(name);
-  const first = all.find((word, index) => index === all.length - 1 || !GENERIC_WORDS.has(word.toLowerCase())) ?? "";
-  return first ? [...first][0]!.toLocaleUpperCase() : "#";
+  const first = all.findIndex((word, index) => index === all.length - 1 || !GENERIC_WORDS.has(word.toLowerCase()));
+  return (
+    all
+      .slice(first, first + limit)
+      .map((word) => [...word][0])
+      .join("")
+      .toLocaleUpperCase() || "#"
+  );
 }
 
 /**
