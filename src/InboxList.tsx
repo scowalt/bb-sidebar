@@ -16,10 +16,10 @@ import { matchesInboxSearch } from "./InboxSearch";
 import { useDragReparent } from "./DragReparentContext";
 import type { createInboxThreadRenderer } from "./InboxThreadRenderer";
 import { cn } from "./lib/utils";
-import { TRAILING_GLYPH_BOX_CLASS, useWorkingForDisplay } from "./StatusSlot";
+import { useLimitActions } from "./RateLimits";
+import { retryingStatus, TRAILING_GLYPH_BOX_CLASS, useWorkingForDisplay } from "./StatusSlot";
 import { ActiveEmptyState } from "./ThreadInboxEmptyStates";
 import { LoadMoreButton, SETTLED_PAGE_SIZE, Shelf, ShelvedRow } from "./ThreadInboxShelves";
-import { isWorkingTree } from "./working-tree";
 
 type InboxSection = InboxGroup | "background" | "later";
 
@@ -64,6 +64,7 @@ export function InboxList({
   const searched = query?.trim() ? query : null;
   const draggingSubagent = useDragReparent()?.reparentDrag?.hasParent && searched === null;
   const isWorking = useWorkingForDisplay();
+  const recovery = useLimitActions()?.rows;
   const rowStatuses = useSidebarThreadRowStatuses();
   const [openSections, setOpenSections] = useState(() => new Set(INITIALLY_OPEN));
   const [held, setHeld] = useState<{ threadId: string; group: InboxGroup } | null>(null);
@@ -101,10 +102,10 @@ export function InboxList({
       layoutInbox(entries, {
         held,
         childrenByParent: childrenByParentId,
-        isBusy: (thread) =>
-          isWorkingTree(thread, childrenByParentId.get(thread.id) ?? [], childrenByParentId, isWorking),
+        isWorking,
+        isRetrying: (child) => retryingStatus(child, recovery?.[child.id]?.retry ?? null) !== null,
       }),
-    [entries, held, childrenByParentId, isWorking],
+    [entries, held, childrenByParentId, isWorking, recovery],
   );
   const [dragStart, setDragStart] = useState<{
     groups: typeof liveGroups;

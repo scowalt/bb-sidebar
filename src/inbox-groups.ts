@@ -1,5 +1,6 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
-import { childSubtree, threadAsksForInput, threadNeedsAttention } from "./child-status";
+import { childSubtree, threadAsksForInput, threadNeedsAttention, type ThreadWorking } from "./child-status";
+import { hasFailed } from "./lifecycle";
 
 export type InboxShelvedShelf = "snoozed" | "parked" | "settled";
 
@@ -58,10 +59,17 @@ function ownAlert(thread: PluginSidebarThread): InboxAlert["kind"] | null {
   return threadNeedsAttention(thread) ? "failed" : null;
 }
 
-function treeAlert(thread: PluginSidebarThread, descendants: readonly PluginSidebarThread[]): InboxAlert | null {
+function treeAlert(
+  thread: PluginSidebarThread,
+  descendants: readonly PluginSidebarThread[],
+  isRetrying: (child: PluginSidebarThread) => boolean,
+): InboxAlert | null {
   const own = ownAlert(thread);
   if (own) return { kind: own, fromSubagent: false };
-  const below = descendants.flatMap((child) => ownAlert(child) ?? []);
+  const below = descendants.flatMap((child) => {
+    const alert = ownAlert(child);
+    return alert === "failed" && isRetrying(child) ? [] : (alert ?? []);
+  });
   const kind = below.find((alert) => alert !== "question") ?? below[0];
   return kind ? { kind, fromSubagent: true } : null;
 }
@@ -71,11 +79,13 @@ export function layoutInbox(
   {
     held,
     childrenByParent,
-    isBusy,
+    isWorking,
+    isRetrying,
   }: {
     held: { threadId: string; group: InboxGroup } | null;
     childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>;
-    isBusy: (thread: PluginSidebarThread) => boolean;
+    isWorking: ThreadWorking;
+    isRetrying: (child: PluginSidebarThread) => boolean;
   },
 ): InboxGroups {
   const groups: InboxGroups = {
@@ -92,8 +102,9 @@ export function layoutInbox(
   for (const { shelf, thread } of entries) {
     const live = !isShelvedShelf(shelf);
     const descendants = childSubtree(childrenByParent.get(thread.id) ?? [], childrenByParent);
-    const alert = live ? treeAlert(thread, descendants) : null;
-    const busy = live && !alert && isBusy(thread);
+    const alert = live ? treeAlert(thread, descendants, isRetrying) : null;
+    const busy =
+      live && !alert && (isWorking(thread) || descendants.some((child) => !hasFailed(child) && isWorking(child)));
     const readFailure = thread.status === "error" && !busy && thread.queuedWork !== "waiting";
     const problem = alert ?? (readFailure ? { kind: "failed", fromSubagent: false } : null);
     let group: InboxGroup;

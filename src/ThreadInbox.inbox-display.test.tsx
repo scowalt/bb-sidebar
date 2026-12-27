@@ -13,6 +13,7 @@ import {
   toastMocks,
   defaultSidebarSettings,
 } from "./test-inbox";
+import { RATE_LIMITS_CHANNEL } from "./realtime-channels";
 import { renderSlot } from "./test-slot";
 
 await loadInboxApp();
@@ -131,6 +132,29 @@ describe("Inbox groups", () => {
       expect(row(title).textContent).toContain(reason);
       expect(childList(title)).toBeNull();
     }
+  });
+
+  it("keeps a working parent out of Needs you only while bb retries its failed child", async () => {
+    const retry = { id: "retry", sendAt: null, failed: false };
+    let retrying = true;
+    const slot = await renderInbox(
+      [
+        recent({ id: "parent", title: "Review checkout", ...working }),
+        listedChild({ id: "child", title: "Check payments", status: "error", queuedWork: "waiting" }),
+      ],
+      {
+        activeThreadId: "parent",
+        settings: { showRunningChildrenWhenCollapsed: false },
+        rpc: { getThreadLimits: () => ({ child: retrying ? { retry } : null }) },
+      },
+    );
+    await waitFor(() => expect(screen.getByRole("region").getAttribute("aria-label")).toBe("Background"));
+    toggle("Background");
+    expect(titles("Working")).toEqual(["Review checkout"]);
+    retrying = false;
+    await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
+    await screen.findByRole("region", { name: "Needs you" });
+    expect(row("Review checkout").textContent).toContain("Subagent failed");
   });
 
   it("puts Recent before Background in the list and in search results", async () => {
