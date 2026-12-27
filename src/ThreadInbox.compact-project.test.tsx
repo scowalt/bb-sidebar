@@ -5,6 +5,24 @@ import { renderReadyInbox, defaultSidebarSettings, thread, loadInboxApp } from "
 await loadInboxApp();
 
 describe("Compact project display", () => {
+  it("shows Inbox project initials until the icon loads and brings them back if it fails", async () => {
+    renderReadyInbox({
+      threads: [thread({ id: "pin", title: "Plan launch", isPinned: true })],
+      projects: [{ id: "proj_1", name: "mission-control", isPersonal: false, href: "", settingsHref: "" }],
+      rpc: { getSidebarSettings: () => ({ ...defaultSidebarSettings, threadDisplay: "inbox" }) },
+    });
+    await screen.findByRole("button", { name: "Search threads" });
+    const row = screen.getByRole("link", { name: "Plan launch" }).closest("li")!;
+    const initials = () => row.querySelector("[data-letter]")?.getAttribute("data-letter");
+    const icon = () => row.querySelector('img[src*="project-icon?projectId=proj_1"]')!;
+    expect(initials()).toBe("MC");
+    fireEvent.load(icon());
+    expect(initials()).toBeUndefined();
+    expect(icon().classList.contains("hidden")).toBe(false);
+    fireEvent.error(icon());
+    expect(initials()).toBe("MC");
+  });
+
   it.each(["full", "compact-working", "compact-all", "working-shelf"])(
     "updates project names without hiding icons or changing full cards (%s)",
     async (display) => {
