@@ -13,6 +13,7 @@ import {
   toastMocks,
   defaultSidebarSettings,
 } from "./test-inbox";
+import { RATE_LIMITS_CHANNEL } from "./realtime-channels";
 import { renderSlot } from "./test-slot";
 
 await loadInboxApp();
@@ -131,6 +132,60 @@ describe("Inbox groups", () => {
       expect(row(title).textContent).toContain(reason);
       expect(childList(title)).toBeNull();
     }
+  });
+
+  it("keeps a working parent out of Needs you only while bb retries its failed child", async () => {
+    const retry = { id: "retry", sendAt: null, failed: false };
+    let retrying = true;
+    const slot = await renderInbox(
+      [
+        recent({ id: "parent", title: "Review checkout", ...working }),
+        listedChild({ id: "child", title: "Check payments", status: "error", queuedWork: "waiting" }),
+      ],
+      {
+        activeThreadId: "parent",
+        settings: { showRunningChildrenWhenCollapsed: false },
+        rpc: { getThreadLimits: () => ({ child: retrying ? { retry } : null }) },
+      },
+    );
+    await waitFor(() => expect(screen.getByRole("region").getAttribute("aria-label")).toBe("Background"));
+    toggle("Background");
+    expect(titles("Working")).toEqual(["Review checkout"]);
+    retrying = false;
+    await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
+    await screen.findByRole("region", { name: "Needs you" });
+    expect(row("Review checkout").textContent).toContain("Subagent failed");
+  });
+
+  it("drops a provider limit's failure once its retry is cancelled, on a thread and on a subagent", async () => {
+    let dismissed = false;
+    const limit = () => ({
+      message: "You've hit your session limit",
+      resetsAt: null,
+      timeZone: null,
+      scheduled: null,
+      ...(dismissed && { dismissed: true }),
+    });
+    const slot = await renderInbox(
+      [
+        recent({ id: "limited", title: "Limited work", ...unreadFailure }),
+        recent({ id: "parent", title: "Review checkout" }),
+        listedChild({ id: "child", title: "Check payments", status: "error" }),
+      ],
+      {
+        settings: { showRunningChildrenWhenCollapsed: false },
+        rpc: { getThreadLimits: () => ({ limited: limit(), child: limit() }) },
+      },
+    );
+    await screen.findByText("Limit reached");
+    expect(titles("Needs you").sort()).toEqual(["Limited work", "Review checkout"]);
+    dismissed = true;
+    await slot.behavior.emitRealtime(RATE_LIMITS_CHANNEL, {});
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Needs you" })).toBeNull());
+    expect(titles("Recent").sort()).toEqual(["Limited work", "Review checkout"]);
+    expect(screen.queryByText("Limit reached")).toBeNull();
+    expect(within(row("Limited work")).queryByLabelText("Thread failed")).toBeNull();
+    expect(within(row("Limited work")).getByRole("button", { name: /^Schedule… for/ })).toBeDefined();
   });
 
   it("puts Recent before Background in the list and in search results", async () => {

@@ -1,5 +1,6 @@
 import type { PluginSidebarThread } from "@get-bb/plugin-sdk";
-import { childSubtree, threadAsksForInput, threadNeedsAttention } from "./child-status";
+import { childSubtree, threadAsksForInput, threadNeedsAttention, type ThreadWorking } from "./child-status";
+import { hasFailed } from "./lifecycle";
 
 export type InboxShelvedShelf = "snoozed" | "parked" | "settled";
 
@@ -52,16 +53,27 @@ export function inboxAlertLabel({ kind, fromSubagent }: InboxAlert): string {
   }
 }
 
-function ownAlert(thread: PluginSidebarThread): InboxAlert["kind"] | null {
+function ownAlert(
+  thread: PluginSidebarThread,
+  isDismissed: (thread: PluginSidebarThread) => boolean,
+): InboxAlert["kind"] | null {
   if (threadAsksForInput(thread)) return "question";
   if (thread.queuedWork === "failed") return "send-failed";
-  return threadNeedsAttention(thread) ? "failed" : null;
+  return threadNeedsAttention(thread) && !isDismissed(thread) ? "failed" : null;
 }
 
-function treeAlert(thread: PluginSidebarThread, descendants: readonly PluginSidebarThread[]): InboxAlert | null {
-  const own = ownAlert(thread);
+function treeAlert(
+  thread: PluginSidebarThread,
+  descendants: readonly PluginSidebarThread[],
+  isRetrying: (child: PluginSidebarThread) => boolean,
+  isDismissed: (thread: PluginSidebarThread) => boolean,
+): InboxAlert | null {
+  const own = ownAlert(thread, isDismissed);
   if (own) return { kind: own, fromSubagent: false };
-  const below = descendants.flatMap((child) => ownAlert(child) ?? []);
+  const below = descendants.flatMap((child) => {
+    const alert = ownAlert(child, isDismissed);
+    return alert === "failed" && isRetrying(child) ? [] : (alert ?? []);
+  });
   const kind = below.find((alert) => alert !== "question") ?? below[0];
   return kind ? { kind, fromSubagent: true } : null;
 }
@@ -71,11 +83,16 @@ export function layoutInbox(
   {
     held,
     childrenByParent,
-    isBusy,
+    isWorking,
+    isRetrying,
+    isDismissed,
   }: {
     held: { threadId: string; group: InboxGroup } | null;
     childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>;
-    isBusy: (thread: PluginSidebarThread) => boolean;
+    isWorking: ThreadWorking;
+    isRetrying: (child: PluginSidebarThread) => boolean;
+    /** Whether the user cancelled the retry or Continue of the thread's provider limit, and so is done with its failure. */
+    isDismissed: (thread: PluginSidebarThread) => boolean;
   },
 ): InboxGroups {
   const groups: InboxGroups = {
@@ -92,9 +109,10 @@ export function layoutInbox(
   for (const { shelf, thread } of entries) {
     const live = !isShelvedShelf(shelf);
     const descendants = childSubtree(childrenByParent.get(thread.id) ?? [], childrenByParent);
-    const alert = live ? treeAlert(thread, descendants) : null;
-    const busy = live && !alert && isBusy(thread);
-    const readFailure = thread.status === "error" && !busy && thread.queuedWork !== "waiting";
+    const alert = live ? treeAlert(thread, descendants, isRetrying, isDismissed) : null;
+    const busy =
+      live && !alert && (isWorking(thread) || descendants.some((child) => !hasFailed(child) && isWorking(child)));
+    const readFailure = thread.status === "error" && !busy && thread.queuedWork !== "waiting" && !isDismissed(thread);
     const problem = alert ?? (readFailure ? { kind: "failed", fromSubagent: false } : null);
     let group: InboxGroup;
     if (alert) group = "attention";
