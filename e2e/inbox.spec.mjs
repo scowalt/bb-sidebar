@@ -49,9 +49,9 @@ test("Inbox hides queued threads, finds them in search and resets Queued when Ba
     await expect(sidebar.getByRole("link", { name: pin.title })).toBeVisible();
     await expect(scheduled).toHaveCount(0);
     await expect(queue).toHaveCount(0);
-    for (const thread of [recent, later]) {
-      await expect(sidebar.getByRole("link", { name: new RegExp(thread.title) })).toHaveCount(0);
-    }
+    await expect(sidebar.getByRole("button", { name: /^Recent/ })).toHaveAttribute("aria-expanded", "true");
+    await expect(sidebar.getByRole("link", { name: recent.title })).toBeVisible();
+    await expect(sidebar.getByRole("link", { name: new RegExp(later.title) })).toHaveCount(0);
     await sidebar.screenshot({ path: testInfo.outputPath("inbox.png") });
     await background.click();
     await expect(queue).toHaveAttribute("aria-expanded", "false");
