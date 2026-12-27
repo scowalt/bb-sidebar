@@ -17,9 +17,6 @@ import {
 } from "./StatusSlot";
 import { StillThreadStatusGlyph } from "./StillThreadStatusGlyph";
 
-const REVEAL_ON_ROW_HOVER =
-  "opacity-0 group-hover/card:opacity-100 group-focus-within/card:opacity-100 [@media(hover:none)]:opacity-100";
-
 export function hasInboxDetail(row: InboxRow, showProject: boolean): boolean {
   const recovering = row.thread.status === "error" && (row.group === "queued" || row.group === "working");
   return !showProject && (row.group === "attention" || recovering);
@@ -73,7 +70,6 @@ export function InboxRowTrailing({
   thread,
   showProject,
   childBadge,
-  childrenExpanded,
   shortcut,
   wokeMarker,
   unpinButton,
@@ -82,7 +78,6 @@ export function InboxRowTrailing({
   thread: PluginSidebarThread;
   showProject: boolean;
   childBadge: ReactNode;
-  childrenExpanded: boolean;
   shortcut: ReturnType<typeof useSidebarThreadShortcut>;
   wokeMarker: ReactNode;
   unpinButton: ReactNode;
@@ -97,7 +92,7 @@ export function InboxRowTrailing({
   );
   return (
     <span className={cn("pointer-events-none relative flex shrink-0 items-center gap-1.5", twoLines && "h-5")}>
-      {childBadge ? <span className={cn("flex", !childrenExpanded && REVEAL_ON_ROW_HOVER)}>{childBadge}</span> : null}
+      {childBadge}
       {shortcut ? (
         <ShortcutHint shortcut={shortcut} />
       ) : (

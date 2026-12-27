@@ -14,7 +14,7 @@ A stable thread list for [bb](https://github.com/get-bb/bb). Keep threads in you
 - Group threads by project and optionally by worktree. Hover or focus a project heading to filter by that project or pin its shortcut. The project picker remembers each window’s selection.
 - In **Settings → BB Sidebar → Appearance**, set **Thread display** to **Inbox** to put questions and failures first. Open **Background** for working threads, then **Queued** for waiting messages. Closing **Background** folds **Queued** again. Search finds threads even in closed groups.
 - Choose full or compact cards, set project colors, and override automatically detected project icons.
-- Expand a thread’s child badge to see which threads are working or need an answer. Hover over a thread for its branch, pull requests, provider, and workspace ports.
+- Click the arrow beside a parent in **Inbox**, or the child badge in other displays, to see which threads are working or need an answer. Hover over a thread for its branch, pull requests, provider, and workspace ports.
 - Snooze, settle, park, or bring back the current thread from the command palette, and bind keys to those commands. After a provider limit, schedule **Continue** for the reset time or choose a time if the provider gives none.
 - Set rules for inactive threads and automatic settling. Use **Clean** on the Settled shelf to preview which terminals and listening ports it can close.
 - Rename, split, archive, or delete threads from their menus. **Regenerate title** uses bb’s configured title service, which the sidebar also uses for threads left untitled.
