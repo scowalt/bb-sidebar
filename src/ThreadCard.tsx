@@ -159,6 +159,7 @@ export function ThreadCard({
   };
   const emphasis = isWoke ? "woke" : shown.isUnread ? "unread" : shown.indicator === "none" ? "read-idle" : "active";
   const { canArchive, canShelve, canSnooze, parkMenu } = useCardShelving(lifecycle, thread, parkThread);
+  const onSettle = canShelve ? startSettle : undefined;
   const showParkActions = !isWoke && canSnooze && (snoozePresets.length > 0 || canShelve);
 
   const unpinButton = thread.isPinned ? (
@@ -220,7 +221,7 @@ export function ThreadCard({
       canArchive={canArchive}
       snoozePresets={snoozePresets}
       onSnooze={onSnooze}
-      onSettle={canShelve ? startSettle : undefined}
+      onSettle={onSettle}
       onRename={() => changeRenaming(true)}
     >
       <li
@@ -243,6 +244,7 @@ export function ThreadCard({
               showProject={showProject}
               projectIconOnly={projectIconOnly}
               inboxView={inbox ? (showProject ? "search" : "list") : undefined}
+              onSwipeSettle={inbox ? onSettle : undefined}
               projectName={projectName}
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
@@ -443,7 +445,7 @@ export function ThreadCard({
                           onSnooze={onSnooze}
                           onPark={parkMenu.onPark}
                         />
-                        {canShelve ? <ParkButton label="Settle thread" onActivate={startSettle} /> : null}
+                        {onSettle ? <ParkButton label="Settle thread" onActivate={onSettle} /> : null}
                       </span>
                     ) : null}
                   </span>
