@@ -93,14 +93,12 @@ export function ShelvedRow({
   shelf,
   now,
   childrenExpanded,
-  detail,
   inboxView,
 }: {
   thread: PluginSidebarThread;
   shelf: "parked" | "snoozed" | "settled";
   now: number;
   childrenExpanded: boolean;
-  detail?: string;
   inboxView?: "list" | "search";
 }) {
   const { lifecycle } = useInboxEnvironment();
@@ -114,7 +112,6 @@ export function ShelvedRow({
       wakeAt={lifecycle.wakeAtFor(thread)}
       now={now}
       childrenExpanded={childrenExpanded}
-      detail={detail}
       inboxView={inboxView}
     />
   );

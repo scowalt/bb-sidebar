@@ -5,15 +5,7 @@ export type InboxShelvedShelf = "snoozed" | "parked" | "settled";
 
 export type InboxShelf = "pinned" | "inbox" | "working" | "inactive" | InboxShelvedShelf;
 
-export type InboxGroup =
-  | "attention"
-  | "current"
-  | "pinned"
-  | "working"
-  | "queued"
-  | "recent"
-  | "inactive"
-  | InboxShelvedShelf;
+export type InboxGroup = "attention" | "pinned" | "recent" | "working" | "queued" | "inactive" | InboxShelvedShelf;
 
 export interface InboxAlert {
   kind: "question" | "send-failed" | "failed";
@@ -35,11 +27,10 @@ type InboxGroups = Record<InboxGroup, InboxRow[]>;
 
 export const INBOX_GROUP_LABELS: Record<InboxGroup, string> = {
   attention: "Needs you",
-  current: "Open thread",
   pinned: "Pinned",
+  recent: "Recent",
   working: "Working",
   queued: "Queued",
-  recent: "Recent",
   inactive: "Inactive",
   snoozed: "Snoozed",
   parked: "Parked",
@@ -78,12 +69,10 @@ function treeAlert(thread: PluginSidebarThread, descendants: readonly PluginSide
 export function layoutInbox(
   entries: readonly InboxEntry[],
   {
-    selectedId,
     held,
     childrenByParent,
     isBusy,
   }: {
-    selectedId: string | null;
     held: { threadId: string; group: InboxGroup } | null;
     childrenByParent: ReadonlyMap<string, readonly PluginSidebarThread[]>;
     isBusy: (thread: PluginSidebarThread) => boolean;
@@ -91,11 +80,10 @@ export function layoutInbox(
 ): InboxGroups {
   const groups: InboxGroups = {
     attention: [],
-    current: [],
     pinned: [],
+    recent: [],
     working: [],
     queued: [],
-    recent: [],
     inactive: [],
     snoozed: [],
     parked: [],
@@ -112,7 +100,6 @@ export function layoutInbox(
     if (alert) group = "attention";
     else if (held?.threadId === thread.id) group = held.group;
     else if (shelf === "pinned") group = "pinned";
-    else if (thread.id === selectedId) group = "current";
     else if (isShelvedShelf(shelf)) group = shelf;
     else if (thread.queuedWork === "waiting") group = "queued";
     else if (busy) group = "working";
