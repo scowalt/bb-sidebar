@@ -5,6 +5,7 @@ import { ProjectFavicon, ProjectMonogram, ProjectStripe } from "./ProjectFavicon
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { cn } from "./lib/utils";
 import { DRAG_LIFT_CLASS } from "./drag-preview";
+import { useSwipeSettle } from "./useSwipeSettle";
 import type { useThreadWorkflow } from "./WorkflowBadge";
 
 export function CompactRow({
@@ -13,6 +14,7 @@ export function CompactRow({
   showProject = true,
   projectIconOnly = false,
   inboxView,
+  onSwipeSettle,
   projectName,
   projectIconUrl,
   projectColor,
@@ -36,6 +38,7 @@ export function CompactRow({
   showProject?: boolean;
   projectIconOnly?: boolean;
   inboxView?: "list" | "search";
+  onSwipeSettle?: () => void;
   projectName: string | null;
   projectIconUrl: string;
   projectColor?: CSSProperties;
@@ -59,6 +62,7 @@ export function CompactRow({
   rail?: ReactNode;
   trailing: ReactNode;
 }) {
+  const swipe = useSwipeSettle(isRenaming || isDragging || isDraggingSource ? undefined : onSwipeSettle);
   const muted = tone === "muted";
   const showDetail = detail !== undefined || (inboxView === "search" && projectName !== null);
   const titleClass = cn("min-w-0 flex-1", inboxView ? "line-clamp-2 break-words" : "truncate");
@@ -150,6 +154,7 @@ export function CompactRow({
           aria-label={label}
           aria-current={isActive ? "page" : undefined}
           {...linkProps}
+          {...swipe.linkProps}
           onClick={(event) => {
             if (isRenaming || event.detail > 1) {
               event.preventDefault();
@@ -162,7 +167,10 @@ export function CompactRow({
             event.stopPropagation();
             onRenamingChange(true);
           }}
-          className={linkProps?.className ?? "absolute inset-0 cursor-pointer rounded-md"}
+          className={cn(
+            linkProps?.className ?? "absolute inset-0 cursor-pointer rounded-md",
+            swipe.enabled && "touch-pan-y",
+          )}
         />
       </ThreadDetailsTooltip>
       {inboxView ? (
@@ -200,6 +208,15 @@ export function CompactRow({
         </>
       )}
       {rail}
+      {swipe.enabled ? (
+        <span
+          ref={swipe.cue}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-0 items-center justify-center overflow-hidden rounded-md bb-sidebar-swipe-settle text-xs font-semibold"
+        >
+          Settle
+        </span>
+      ) : null}
     </div>
   );
 }
