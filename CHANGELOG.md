@@ -4,6 +4,7 @@
 
 ### Changed
 
+- In Inbox, a small arrow beside each parent replaces the child count that appeared on hover. Click the arrow to show or hide child threads.
 - Inbox lists **Recent** above **Background**. Opening a thread highlights it in place instead of moving it to the top.
 - Inbox rows show the project icon or initials beside the title. Long titles wrap to a second line.
 - In Inbox, turn off **Show children that need attention** to hide all child rows until you expand their parent, even when a child is open. Questions and failures still flag the parent under **Needs you**.
