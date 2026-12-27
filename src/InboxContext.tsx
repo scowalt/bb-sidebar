@@ -148,6 +148,7 @@ export function useInboxContextValues({
 
 type InboxValues = ReturnType<typeof useInboxContextValues>;
 const InboxEnvironmentContext = createContext<InboxValues["environment"] | null>(null);
+export const InboxEnvironmentProvider = InboxEnvironmentContext.Provider;
 const InboxActionsContext = createContext<InboxValues["actions"] | null>(null);
 const InboxActivityContext = createContext<InboxValues["activity"] | null>(null);
 

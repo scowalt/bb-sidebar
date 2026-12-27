@@ -9,7 +9,7 @@ import type { usePinnedProjects } from "./usePinnedProjects";
 import type { MachineScopeApi } from "./useMachineScope";
 import { cn } from "./lib/utils";
 import { WhatsNew } from "./WhatsNew";
-import { useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent, type ReactNode } from "react";
 
 function dropPlacement(event: DragEvent<HTMLButtonElement>) {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -23,11 +23,13 @@ export function ProjectScopeControls({
   pins,
   onToggleScope,
   machineFilter,
+  action,
 }: {
   scope: readonly string[];
   pins: ReturnType<typeof usePinnedProjects>;
   onToggleScope: (id: string) => void;
   machineFilter?: MachineScopeApi;
+  action?: ReactNode;
 }) {
   const scopeTrigger = useRef<HTMLButtonElement>(null);
   const { projects, projectIconRevision } = useInboxEnvironment();
@@ -54,19 +56,30 @@ export function ProjectScopeControls({
         })
       : [];
 
+  const picker = (
+    <ProjectScopeSelect
+      triggerRef={scopeTrigger}
+      scope={scope}
+      projects={projects}
+      projectIconRevision={projectIconRevision}
+      onSetScope={setScope}
+      onToggleScope={onToggleScope}
+      pinnedProjects={pinnedProjects}
+      onToggleProjectPin={toggleProjectPin}
+      machineFilter={machineFilter}
+    />
+  );
+
   return (
     <div className="shrink-0 px-2 pb-1">
-      <ProjectScopeSelect
-        triggerRef={scopeTrigger}
-        scope={scope}
-        projects={projects}
-        projectIconRevision={projectIconRevision}
-        onSetScope={setScope}
-        onToggleScope={onToggleScope}
-        pinnedProjects={pinnedProjects}
-        onToggleProjectPin={toggleProjectPin}
-        machineFilter={machineFilter}
-      />
+      {action ? (
+        <div className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">{picker}</div>
+          {action}
+        </div>
+      ) : (
+        picker
+      )}
       {shortcuts.length > 0 || machineShortcuts.length > 0 ? (
         <div role="group" aria-label="Pinned projects" className="flex flex-wrap items-center gap-1 pt-1">
           {machineShortcuts.map((machine) => {

@@ -295,6 +295,11 @@ it("keeps the legacy switch in step when thread display changes", async () => {
   await expect(
     harness.behavior.callRpc("updateSidebarSettings", { threadDisplay: "compact-all" }),
   ).resolves.toMatchObject({ threadDisplay: "compact-all", compactWorkingThreads: true });
+  await harness.behavior.callRpc("updateSidebarSettings", { threadDisplay: "inbox" });
+  await expect(harness.behavior.callRpc("getSidebarSettings", {})).resolves.toMatchObject({
+    threadDisplay: "inbox",
+    compactWorkingThreads: true,
+  });
   await expect(harness.behavior.callRpc("updateSidebarSettings", { threadDisplay: "full" })).resolves.toMatchObject({
     threadDisplay: "full",
     compactWorkingThreads: false,

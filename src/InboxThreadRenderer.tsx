@@ -3,6 +3,7 @@ import { ThreadCard, type ThreadReorderControls } from "./ThreadCard";
 import { memo, useCallback } from "react";
 import { useInboxEnvironment, useInboxActions, useInboxActivity } from "./InboxContext";
 import { DEFAULT_SIDEBAR_SETTINGS } from "./sidebar-settings";
+import type { InboxRow } from "./inbox-groups";
 
 type ActiveShelfKind = "pinned" | "inbox";
 
@@ -13,6 +14,8 @@ export type InboxThreadOptions = {
   renameShelf?: "active" | "working" | "inactive";
   showEnvironment?: boolean;
   showChildAttention?: boolean;
+  inbox?: InboxRow;
+  onInboxRenamingChange?: (row: InboxRow, editing: boolean) => void;
 };
 
 const NO_CHILDREN: readonly PluginSidebarThread[] = [];
@@ -33,6 +36,8 @@ const InboxThread = memo(function InboxThread({
   isWoke,
   childrenExpanded,
   threadReorderControls,
+  inbox,
+  onInboxRenamingChange,
 }: {
   thread: PluginSidebarThread;
   shelf: ActiveShelfKind;
@@ -45,11 +50,16 @@ const InboxThread = memo(function InboxThread({
   isWoke: boolean;
   childrenExpanded: boolean;
   threadReorderControls: ReorderControls;
+  inbox?: InboxRow;
+  onInboxRenamingChange?: InboxThreadOptions["onInboxRenamingChange"];
 }) {
   const { sidebarSettings, childrenByParentId } = useInboxEnvironment();
   const { activeThreadId } = useInboxActivity();
   const { setRenamingShelfLocks } = useInboxActions();
   const settings = sidebarSettings ?? DEFAULT_SIDEBAR_SETTINGS;
+  // This option leaves alerts from children to the count badge, unlike other compact rows.
+  const compactPinned =
+    !inbox && shelf === "pinned" && settings.compactPinnedThreads && settings.threadDisplay !== "compact-all";
   const onRenamingChange = useCallback(
     (editing: boolean) => {
       setRenamingShelfLocks((current) => {
@@ -58,21 +68,25 @@ const InboxThread = memo(function InboxThread({
         else next.delete(thread.id);
         return next;
       });
+      if (inbox) onInboxRenamingChange?.(inbox, editing);
     },
-    [thread.id, renameShelf, setRenamingShelfLocks],
+    [thread.id, renameShelf, setRenamingShelfLocks, inbox, onInboxRenamingChange],
   );
   return (
     <ThreadCard
       thread={thread}
       showProject={showProject}
-      projectIconOnly={renameShelf !== "inactive" && settings.compactProjectIconOnly}
+      projectIconOnly={!inbox && renameShelf !== "inactive" && settings.compactProjectIconOnly}
+      inbox={inbox}
       showEnvironment={showEnvironment}
       isActive={thread.id === activeThreadId}
       isWoke={isWoke}
       onRenamingChange={onRenamingChange}
       childThreads={childrenByParentId.get(thread.id) ?? NO_CHILDREN}
       childrenExpanded={childrenExpanded}
-      showRunningChildrenWhenCollapsed={showChildAttention && settings.showRunningChildrenWhenCollapsed}
+      showRunningChildrenWhenCollapsed={
+        showChildAttention && !compactPinned && settings.showRunningChildrenWhenCollapsed
+      }
       reorder={
         !reorderable || (shelf === "pinned" && thread.pinSortKey == null)
           ? undefined
@@ -80,9 +94,11 @@ const InboxThread = memo(function InboxThread({
       }
       compactWhenWorking={compact || settings.threadDisplay === "compact-working"}
       compactAlways={
-        settings.threadDisplay === "compact-all"
-          ? !(shelf === "pinned" && settings.keepPinnedThreadsFull) && !(isWoke && settings.keepWokeThreadsFull)
-          : shelf === "pinned" && settings.compactPinnedThreads
+        inbox !== undefined ||
+        compactPinned ||
+        (settings.threadDisplay === "compact-all" &&
+          !(shelf === "pinned" && settings.keepPinnedThreadsFull) &&
+          !(isWoke && settings.keepWokeThreadsFull))
       }
     />
   );
@@ -107,6 +123,8 @@ export function createInboxThreadRenderer({
       renameShelf = "active",
       showEnvironment = true,
       showChildAttention = true,
+      inbox,
+      onInboxRenamingChange,
     }: InboxThreadOptions = {},
   ) => (
     <InboxThread
@@ -122,6 +140,8 @@ export function createInboxThreadRenderer({
       isWoke={wokeThreadIds.has(thread.id)}
       childrenExpanded={expandedChildParentIds.has(thread.id)}
       threadReorderControls={threadReorderControls}
+      inbox={inbox}
+      onInboxRenamingChange={onInboxRenamingChange}
     />
   );
 }

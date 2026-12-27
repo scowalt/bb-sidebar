@@ -1,6 +1,8 @@
 import { ThreadLocation } from "./ThreadMetadata";
 import { PullRequestCount, PullRequestRail } from "./PullRequestRail";
 import { CompactRow } from "./CompactRow";
+import type { InboxRow } from "./inbox-groups";
+import { hasInboxDetail, InboxRowDetail, InboxRowIcon, InboxRowTrailing } from "./InboxRowParts";
 import { WokeMarker } from "./WokeMarker";
 import { ShortcutHint, useSidebarThreadSplit, useThreadActions } from "./bb-sdk";
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEventHandler, type PointerEventHandler } from "react";
@@ -59,6 +61,7 @@ export function ThreadCard({
   compactWhenWorking = false,
   compactAlways = false,
   onRenamingChange,
+  inbox,
 }: {
   thread: PluginSidebarThread;
   /** False when a group header already names the project. */
@@ -77,6 +80,7 @@ export function ThreadCard({
   /** Always one line regardless of work, woke state included. */
   compactAlways?: boolean;
   onRenamingChange?: (editing: boolean) => void;
+  inbox?: InboxRow;
 }) {
   const [pin] = useThreadActions(thread, { keys: ["bb--core/pin"] });
   const limit = useStatusLimit(thread);
@@ -197,6 +201,18 @@ export function ThreadCard({
     </div>
   );
 
+  const childBadge =
+    childThreads.length > 0 ? (
+      <ChildThreadBadge
+        threads={childThreads}
+        childrenByParent={childrenByParent}
+        expanded={childrenExpanded}
+        controls={childListId}
+        onToggle={onToggleChildren}
+      />
+    ) : null;
+  const twoLines = inbox !== undefined && hasInboxDetail(inbox, showProject);
+
   return (
     <RowContextMenu
       thread={thread}
@@ -227,6 +243,7 @@ export function ThreadCard({
               tone="normal"
               showProject={showProject}
               projectIconOnly={projectIconOnly}
+              projectAfterTitle={inbox !== undefined && showProject}
               projectName={projectName}
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
@@ -260,32 +277,40 @@ export function ThreadCard({
                     : "cursor-pointer",
                 ),
               }}
+              className={inbox && "text-sm"}
+              leading={twoLines ? <InboxRowIcon row={inbox} thread={shown} /> : undefined}
+              detail={twoLines ? <InboxRowDetail row={inbox} /> : undefined}
               rail={<PullRequestRail threadId={thread.id} visible={isVisible} layout="slim" />}
               trailing={
-                <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5">
-                  {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
-                  <OpenPortsIndicator thread={thread} />
-                  {childThreads.length > 0 ? (
-                    <ChildThreadBadge
-                      threads={childThreads}
-                      childrenByParent={childrenByParent}
-                      expanded={childrenExpanded}
-                      controls={childListId}
-                      onToggle={onToggleChildren}
-                    />
-                  ) : null}
-                  {shortcut ? (
-                    <ShortcutHint shortcut={shortcut} />
-                  ) : (
-                    <>
-                      {isWoke ? <WokeMarker onDismiss={onAcknowledgeWake} /> : null}
-                      <CompactStatusOrTime thread={shown} now={now} hoverAction={unpinButton} />
-                    </>
-                  )}
-                  <ProviderOrSettle onSettle={showParkActions && canShelve ? startSettle : undefined}>
-                    <ProviderGlyph providerId={thread.providerId} provider={provider} threadId={thread.id} />
-                  </ProviderOrSettle>
-                </span>
+                inbox ? (
+                  <InboxRowTrailing
+                    row={inbox}
+                    thread={shown}
+                    showProject={showProject}
+                    childBadge={childBadge}
+                    childrenExpanded={childrenExpanded}
+                    shortcut={shortcut}
+                    wokeMarker={isWoke ? <WokeMarker onDismiss={onAcknowledgeWake} /> : null}
+                    unpinButton={unpinButton}
+                  />
+                ) : (
+                  <span className="pointer-events-none relative flex shrink-0 items-center gap-1.5">
+                    {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
+                    <OpenPortsIndicator thread={thread} />
+                    {childBadge}
+                    {shortcut ? (
+                      <ShortcutHint shortcut={shortcut} />
+                    ) : (
+                      <>
+                        {isWoke ? <WokeMarker onDismiss={onAcknowledgeWake} /> : null}
+                        <CompactStatusOrTime thread={shown} now={now} hoverAction={unpinButton} />
+                      </>
+                    )}
+                    <ProviderOrSettle onSettle={showParkActions && canShelve ? startSettle : undefined}>
+                      <ProviderGlyph providerId={thread.providerId} provider={provider} threadId={thread.id} />
+                    </ProviderOrSettle>
+                  </span>
+                )
               }
             />
           ) : (
@@ -444,15 +469,7 @@ export function ThreadCard({
                 {showEnvironment ? <ThreadLocation thread={thread} /> : null}
                 {thread.isPinned ? <WorkflowBadge {...workflow.badge} /> : null}
                 <OpenPortsIndicator thread={thread} />
-                {childThreads.length > 0 ? (
-                  <ChildThreadBadge
-                    threads={childThreads}
-                    childrenByParent={childrenByParent}
-                    expanded={childrenExpanded}
-                    controls={childListId}
-                    onToggle={onToggleChildren}
-                  />
-                ) : null}
+                {childBadge}
                 {thread.environment?.branchName && thread.host ? (
                   <MachineIcon host={thread.host} className="size-3 shrink-0 text-muted-foreground/60" />
                 ) : null}
