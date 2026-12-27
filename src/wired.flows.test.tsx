@@ -3,7 +3,7 @@ import "./test-app-setup";
 import { expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { createWired } from "./test-wired";
-import { loadInboxApp, thread, toastMocks, parkFromCard } from "./test-inbox";
+import { inbox, listProps, loadInboxApp, thread, toastMocks, parkFromCard } from "./test-inbox";
 
 await loadInboxApp();
 
@@ -44,6 +44,29 @@ it("snoozes through the picker, wakes on the clock, and dismisses the durable Wo
   await wired.advance(1);
   expect(lifecycle(wired)).toBeUndefined();
   expect(screen.queryByRole("button", { name: "Dismiss Woke marker" })).toBeNull();
+});
+
+it.each(["before", "after"])("clears only the focused thread's Woke marker when focused %s wake", async (when) => {
+  const wired = await createWired([item(), item("b")]);
+  const slot = wired.mount();
+  await screen.findByText("Work a");
+  vi.useFakeTimers();
+  const snoozedUntil = Date.now() + 60_000;
+  for (const threadId of ["a", "b"]) await wired.call("snooze", { threadId, snoozedUntil });
+  const List = inbox.component;
+  const focus = () => slot.rerender(<List {...listProps} activeThreadId="a" />);
+  if (when === "before") focus();
+  await wired.advance(1);
+  expect(lifecycle(wired)).toMatchObject({ snoozed_until: snoozedUntil });
+  await wired.advance(60_000 + 50);
+  if (when === "after") {
+    expect(screen.getAllByRole("button", { name: "Dismiss Woke marker" })).toHaveLength(2);
+    focus();
+  }
+  await wired.advance(1);
+  expect(lifecycle(wired)).toBeUndefined();
+  expect(within(row()).queryByRole("button", { name: "Dismiss Woke marker" })).toBeNull();
+  expect(within(row("Work b")).getByRole("button", { name: "Dismiss Woke marker" })).toBeDefined();
 });
 
 it("parks through the card and resumes from Parked", async () => {
