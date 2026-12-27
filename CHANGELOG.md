@@ -9,7 +9,7 @@
 
 ### Added
 
-- **Inbox thread display** — In **Settings → BB Sidebar → Appearance**, choose **Inbox** to put questions and failures above the open thread and your pins. Open **Background → Queued** for waiting messages, or search by thread, subagent, project or status without opening a group. Inactive, snoozed, parked and settled threads stay under **Later & settled**.
+- **Inbox thread display** — In **Settings → BB Sidebar → Appearance**, choose **Inbox** to put questions and failures above the open thread and your pins. Open **Background → Queued** for waiting messages, or search by thread, subagent, project or status without opening a group. A dot on a closed **Pinned** or **Recent** heading means a thread or subagent inside is unread. Inactive, snoozed, parked and settled threads stay under **Later & settled**.
 
 ## [0.3.30] - 2026-12-27
 
