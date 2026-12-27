@@ -4,7 +4,7 @@
 
 ### Changed
 
-- Collapsed child lists keep failures, requests for input and unread updates visible. Working subagents stay in the count until you expand the list.
+- Collapsed child lists show failures, requests for input and subagents marked unread. Working subagents still count toward the badge. Expand the list to see them.
 - Removed the colored pull request bars under sidebar rows. PR links, counts and hover details are unchanged.
 
 ### Added
