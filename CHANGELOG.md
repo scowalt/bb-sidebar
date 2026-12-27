@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The **Woke** marker clears when you focus a thread, even if you don’t click its sidebar row.
+
 ### Changed
 
 - In Inbox, rows for working threads are shorter and unread dots are larger.
