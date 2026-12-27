@@ -161,6 +161,7 @@ export function ThreadCard({
   };
   const emphasis = isWoke ? "woke" : shown.isUnread ? "unread" : shown.indicator === "none" ? "read-idle" : "active";
   const { canArchive, canShelve, canSnooze, parkMenu } = useCardShelving(lifecycle, thread, parkThread);
+  const onSettle = canShelve ? startSettle : undefined;
   const showParkActions = !isWoke && canSnooze && (snoozePresets.length > 0 || canShelve);
 
   const unpinButton = thread.isPinned ? (
@@ -222,7 +223,7 @@ export function ThreadCard({
       canArchive={canArchive}
       snoozePresets={snoozePresets}
       onSnooze={onSnooze}
-      onSettle={canShelve ? startSettle : undefined}
+      onSettle={onSettle}
       onRename={() => changeRenaming(true)}
     >
       <li
@@ -245,6 +246,7 @@ export function ThreadCard({
               showProject={showProject}
               projectIconOnly={projectIconOnly}
               inboxView={inbox ? (showProject ? "search" : "list") : undefined}
+              onSwipeSettle={inbox ? onSettle : undefined}
               projectName={projectName}
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
@@ -304,7 +306,7 @@ export function ThreadCard({
                         <CompactStatusOrTime thread={shown} now={now} hoverAction={unpinButton} />
                       </>
                     )}
-                    <ProviderOrSettle onSettle={showParkActions && canShelve ? startSettle : undefined}>
+                    <ProviderOrSettle onSettle={showParkActions ? onSettle : undefined}>
                       <ProviderGlyph providerId={thread.providerId} provider={provider} threadId={thread.id} />
                     </ProviderOrSettle>
                   </span>
@@ -447,7 +449,7 @@ export function ThreadCard({
                           onSnooze={onSnooze}
                           onPark={parkMenu.onPark}
                         />
-                        {canShelve ? <SettleButton onActivate={startSettle} /> : null}
+                        {onSettle ? <SettleButton onActivate={onSettle} /> : null}
                       </span>
                     ) : null}
                   </span>

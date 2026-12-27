@@ -7,6 +7,7 @@ import {
   listProps,
   loadInboxApp,
   rowLinks,
+  SETTLED_NOTHING,
   startDrag,
   thread,
   toastMocks,
@@ -493,6 +494,80 @@ describe("Inbox groups", () => {
     );
     fireEvent.keyDown(input, { key: "Escape" });
     expect(titles("Recent")).toEqual(["Renaming me"]);
+  });
+});
+
+describe("Inbox swipe to settle", () => {
+  const touch = { pointerType: "touch", pointerId: 1, isPrimary: true, button: 0, clientX: 200, clientY: 40 };
+
+  it("settles on release and uses the same Undo as the menu", async () => {
+    const undoToken = "cfb8bb71-7a2a-4d81-a3ab-c497bbd3a154";
+    const settle = vi.fn(() => ({ ok: true, reclaim: SETTLED_NOTHING, undoToken }));
+    const unsettle = vi.fn(() => ({ ok: true }));
+    const rendered = await renderInbox([recent({ id: "notes", title: "Notes" })], { rpc: { settle, unsettle } });
+    toggle("Recent");
+    const link = screen.getByRole("link", { name: "Notes" });
+    const end = { ...touch, clientX: 70 };
+    fireEvent.pointerDown(link, touch);
+    fireEvent.pointerMove(link, end);
+    expect(settle).not.toHaveBeenCalled();
+    fireEvent.pointerUp(link, end);
+    fireEvent.click(link, { detail: 1 });
+    await waitFor(() => expect(toastMocks.success).toHaveBeenCalledWith("Thread settled", expect.anything()));
+    expect(settle.mock.calls).toEqual([[{ threadId: "notes", replyWhenSaved: true }]]);
+    expect(rendered.linkCalls).toEqual([]);
+    toastMocks.success.mock.calls.at(-1)![1].action.onClick();
+    await waitFor(() => expect(unsettle).toHaveBeenCalledWith({ threadId: "notes", undoToken }));
+  });
+
+  it("ignores short, reversed, vertical, cancelled and mouse drags and keeps taps working", async () => {
+    const settle = vi.fn();
+    const rendered = await renderInbox([recent({ id: "notes", title: "Notes" })], { rpc: { settle } });
+    toggle("Recent");
+    const link = screen.getByRole("link", { name: "Notes" });
+    for (const [pointerType, clientX, clientY, releaseX] of [
+      ["touch", 170, 40, 170],
+      ["touch", 70, 40, 198],
+      ["touch", 70, 240, 70],
+      ["touch", 320, 40, 320],
+      ["touch", 70, 40, null],
+      ["mouse", 70, 40, 70],
+    ] as const) {
+      fireEvent.pointerDown(link, { ...touch, pointerType });
+      fireEvent.pointerMove(link, { ...touch, pointerType, clientX, clientY });
+      if (releaseX === null) fireEvent.pointerCancel(link, touch);
+      else fireEvent.pointerUp(link, { ...touch, pointerType, clientX: releaseX, clientY });
+    }
+    fireEvent.pointerDown(link, touch);
+    fireEvent.pointerMove(link, { ...touch, clientX: 70 });
+    fireEvent.pointerDown(document.body, { ...touch, pointerId: 2, isPrimary: false });
+    fireEvent.pointerUp(link, { ...touch, clientX: 70 });
+    fireEvent.pointerDown(link, touch);
+    fireEvent.pointerUp(link, touch);
+    fireEvent.click(link);
+    expect(rendered.linkCalls).toHaveLength(1);
+    expect(settle).not.toHaveBeenCalled();
+  });
+
+  it("does not settle working, queued or asking threads", async () => {
+    const settle = vi.fn();
+    await renderInbox(
+      [
+        recent({ id: "busy", title: "Busy", ...working }),
+        recent({ id: "wait", title: "Waiting", queuedWork: "waiting" }),
+        recent({ id: "ask", title: "Question", hasPendingInteraction: true }),
+      ],
+      { rpc: { settle } },
+    );
+    toggle("Background");
+    toggle("Queued");
+    for (const name of ["Busy", "Waiting", "Question"]) {
+      const link = screen.getByRole("link", { name });
+      fireEvent.pointerDown(link, touch);
+      fireEvent.pointerMove(link, { ...touch, clientX: 60 });
+      fireEvent.pointerUp(link, { ...touch, clientX: 60 });
+    }
+    expect(settle).not.toHaveBeenCalled();
   });
 });
 

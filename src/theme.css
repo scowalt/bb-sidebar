@@ -201,6 +201,16 @@
   --bb-sidebar-monogram-7-fg: var(--bb-sidebar-red-300);
 }
 
+.bb-sidebar-swipe-settle {
+  background-color: var(--bb-sidebar-emerald-100);
+  color: var(--bb-sidebar-emerald-950);
+}
+
+.bb-sidebar-swipe-settle[data-armed] {
+  background-color: var(--bb-sidebar-emerald-700);
+  color: white;
+}
+
 /* Project letter tiles; each theme block above sets their colours. */
 .bb-sidebar-monogram::before {
   content: attr(data-letter);
