@@ -244,7 +244,7 @@ export function ThreadCard({
               tone="normal"
               showProject={showProject}
               projectIconOnly={projectIconOnly}
-              inboxView={inbox ? (showProject ? "search" : "list") : undefined}
+              inboxView={inbox && (showProject ? "search" : inbox.busy ? "working" : "list")}
               onSwipeSettle={inbox ? onSettle : undefined}
               projectName={projectName}
               projectIconUrl={projectIconUrl}

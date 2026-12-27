@@ -62,7 +62,7 @@ function InboxRowIcon({ row, thread }: { row: InboxRow; thread: PluginSidebarThr
         : row.busy
           ? "runtime"
           : "none";
-  return <StatusGlyph indicator={indicator} label={shown.indicatorLabel ?? statusText} />;
+  return <StatusGlyph indicator={indicator} label={shown.indicatorLabel ?? statusText} unreadDotClassName="size-2.5" />;
 }
 
 export function InboxRowTrailing({
