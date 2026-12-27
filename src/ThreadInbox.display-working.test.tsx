@@ -89,7 +89,7 @@ describe("working, for display", () => {
     expect(isCompact("Unstarted work")).toBe(false);
   });
 
-  it("counts a child another plugin marks running in the parent's badge and keeps it in view", async () => {
+  it("counts a child another plugin marks running without opening its row", async () => {
     renderInbox(
       [
         thread({ id: "parent", title: "Idle parent" }),
@@ -103,7 +103,8 @@ describe("working, for display", () => {
     const badge = within(card("Idle parent")).getByRole("button", { name: /child thread/ });
     expect(badge.getAttribute("aria-label")).toBe("1 child thread, 1 working");
     expect(badge.getAttribute("data-child-status")).toBe("working");
-    // Collapsed lists keep children with something to report in view.
+    expect(within(card("Idle parent")).queryByText("CI child")).toBeNull();
+    fireEvent.click(badge);
     expect(within(card("Idle parent")).getByText("CI child")).toBeDefined();
 
     const quiet = within(card("Quiet parent")).getByRole("button", { name: /child thread/ });

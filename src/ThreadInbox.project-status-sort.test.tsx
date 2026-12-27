@@ -76,8 +76,8 @@ it("leaves pinned threads and children in their own order", async () => {
     web("p2", 9, { isPinned: true }),
     web("w1", 1),
     web("w2", 5),
-    web("c1", 1, { parentThreadId: "w1", createdAt: 1, indicator: "runtime" }),
-    web("c2", 99, { parentThreadId: "w1", createdAt: 2, indicator: "runtime" }),
+    web("c1", 1, { parentThreadId: "w1", createdAt: 1, indicator: "waiting-for-input" }),
+    web("c2", 99, { parentThreadId: "w1", createdAt: 2, indicator: "waiting-for-input" }),
   ]);
   const children = () =>
     within(active())
@@ -131,7 +131,7 @@ it("sorts and locks project rows in the folded Active shelf", async () => {
   const { reorders } = setup([
     web("w1", 1),
     web("w2", 9),
-    ...["w1", "w2"].map((id) => web(`child-${id}`, 1, { parentThreadId: id, indicator: "runtime" })),
+    ...["w1", "w2"].map((id) => web(`child-${id}`, 1, { parentThreadId: id, indicator: "waiting-for-input" })),
   ]);
   await selectSort();
   fireEvent.click(within(active()).getByRole("button", { name: /^Active/, expanded: true }));
