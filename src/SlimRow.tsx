@@ -69,6 +69,7 @@ export const SlimRow = memo(function SlimRow({
   const rowRef = useRef<HTMLLIElement>(null);
   const { startSettle, slotProps } = useSettleAnimation(thread, rowRef);
   const onSettle = canFile && shelf !== "settled" ? startSettle : undefined;
+  const canSnooze = canShelve && shelf !== "snoozed";
   const onSnooze = (until: number) => snoozeThread(thread, until);
   const onRestore = () =>
     shelf === "parked"
@@ -93,7 +94,7 @@ export const SlimRow = memo(function SlimRow({
       onParkPermanently={lifecycle.parkModeFor(thread) === "permanent" ? undefined : onParkPermanently}
       onResume={shelf === "parked" ? onRestore : undefined}
       onSettle={onSettle}
-      canSnooze={canShelve && shelf !== "snoozed"}
+      canSnooze={canSnooze}
       canArchive={canArchive}
       snoozePresets={snoozePresets}
       onSnooze={onSnooze}
@@ -107,7 +108,7 @@ export const SlimRow = memo(function SlimRow({
           tone="muted"
           showProject={!inboxView}
           inboxView={inboxView}
-          onSwipeSettle={inboxView ? onSettle : undefined}
+          swipeActions={{ onSettle, onSnooze: canSnooze ? onSnooze : undefined, snoozePresets }}
           projectName={projectName}
           projectIconUrl={projectIconUrl}
           projectColor={projectColor}
