@@ -5,7 +5,8 @@ import { ProjectFavicon, ProjectMonogram, ProjectStripe } from "./ProjectFavicon
 import { ThreadDetailsTooltip } from "./ThreadDetailsTooltip";
 import { cn } from "./lib/utils";
 import { DRAG_LIFT_CLASS } from "./drag-preview";
-import { useSwipeSettle } from "./useSwipeSettle";
+import { useSwipeActions } from "./useSwipeActions";
+import { SnoozeSelect } from "./SnoozeSelect";
 import type { useThreadWorkflow } from "./WorkflowBadge";
 
 export function CompactRow({
@@ -14,7 +15,7 @@ export function CompactRow({
   showProject = true,
   projectIconOnly = false,
   inboxView,
-  onSwipeSettle,
+  swipeActions,
   projectName,
   projectIconUrl,
   projectColor,
@@ -38,7 +39,10 @@ export function CompactRow({
   showProject?: boolean;
   projectIconOnly?: boolean;
   inboxView?: "list" | "working" | "search";
-  onSwipeSettle?: () => void;
+  swipeActions: Pick<ComponentProps<typeof SnoozeSelect>, "snoozePresets"> & {
+    onSnooze?: (until: number) => void;
+    onSettle?: () => void;
+  };
   projectName: string | null;
   projectIconUrl: string;
   projectColor?: CSSProperties;
@@ -62,7 +66,11 @@ export function CompactRow({
   rail?: ReactNode;
   trailing: ReactNode;
 }) {
-  const swipe = useSwipeSettle(isRenaming || isDragging || isDraggingSource ? undefined : onSwipeSettle);
+  const { onSettle, snoozePresets } = swipeActions;
+  const onSnooze = snoozePresets.length > 0 ? swipeActions.onSnooze : undefined;
+  const swipe = useSwipeActions(
+    !!inboxView && !isRenaming && !isDragging && !isDraggingSource && !!(onSnooze || onSettle),
+  );
   const muted = tone === "muted";
   const showDetail = detail !== undefined || (inboxView === "search" && projectName !== null);
   const titleClass = cn("min-w-0 flex-1", inboxView ? "line-clamp-2 break-words" : "truncate");
@@ -209,14 +217,37 @@ export function CompactRow({
         </>
       )}
       {rail}
-      {swipe.enabled ? (
-        <span
-          ref={swipe.cue}
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-0 items-center justify-center overflow-hidden rounded-md bb-sidebar-swipe-settle text-xs font-semibold"
+      {swipe.visible ? (
+        <div
+          {...swipe.trayProps}
+          className="absolute inset-y-0 right-0 z-10 flex touch-pan-y justify-end overflow-hidden rounded-md text-xs font-semibold"
         >
-          Settle
-        </span>
+          {onSnooze ? (
+            <SnoozeSelect
+              label="Snooze"
+              showLabel
+              triggerClassName="bb-sidebar-swipe-snooze h-full w-[72px] shrink-0 justify-center rounded-none border-0 p-0 text-xs font-semibold"
+              snoozePresets={snoozePresets}
+              onOpenChange={swipe.onOpenChange}
+              onSnooze={(until) => {
+                swipe.close();
+                onSnooze(until);
+              }}
+            />
+          ) : null}
+          {onSettle ? (
+            <button
+              type="button"
+              className="bb-sidebar-swipe-settle w-[72px] shrink-0"
+              onClick={() => {
+                swipe.close();
+                onSettle();
+              }}
+            >
+              Settle
+            </button>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

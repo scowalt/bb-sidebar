@@ -10,6 +10,7 @@ export function SnoozeSelect({
   snoozePresets,
   disabled = false,
   triggerClassName,
+  showLabel = false,
   onOpenChange,
   onSnooze,
   onPark,
@@ -18,6 +19,7 @@ export function SnoozeSelect({
   snoozePresets: readonly ConfiguredSnoozePreset[];
   disabled?: boolean;
   triggerClassName: string;
+  showLabel?: boolean;
   onOpenChange?: (open: boolean) => void;
   onSnooze: (snoozedUntil: number) => void;
   onPark?: () => void;
@@ -53,7 +55,7 @@ export function SnoozeSelect({
       >
         <Tooltip label={label}>
           <SelectTrigger aria-label={label} className={`${triggerClassName} [&>svg:last-child]:hidden`}>
-            <Icon name="Clock" className="size-3.5" />
+            {showLabel ? label : <Icon name="Clock" className="size-3.5" />}
           </SelectTrigger>
         </Tooltip>
         <SelectContent align="end">

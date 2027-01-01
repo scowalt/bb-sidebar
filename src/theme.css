@@ -201,12 +201,12 @@
   --bb-sidebar-monogram-7-fg: var(--bb-sidebar-red-300);
 }
 
-.bb-sidebar-swipe-settle {
-  background-color: var(--bb-sidebar-emerald-100);
-  color: var(--bb-sidebar-emerald-950);
+.bb-sidebar-swipe-snooze {
+  background-color: var(--bb-sidebar-amber-700);
+  color: white;
 }
 
-.bb-sidebar-swipe-settle[data-armed] {
+.bb-sidebar-swipe-settle {
   background-color: var(--bb-sidebar-emerald-700);
   color: white;
 }

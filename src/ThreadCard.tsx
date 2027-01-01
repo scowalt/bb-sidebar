@@ -246,7 +246,7 @@ export function ThreadCard({
               showProject={showProject}
               projectIconOnly={projectIconOnly}
               inboxView={inbox && (showProject ? "search" : inbox.busy ? "working" : "list")}
-              onSwipeSettle={inbox ? onSettle : undefined}
+              swipeActions={{ onSettle, onSnooze: canSnooze ? onSnooze : undefined, snoozePresets }}
               projectName={projectName}
               projectIconUrl={projectIconUrl}
               projectColor={projectColor}
