@@ -113,6 +113,9 @@ export function useSwipeActions(enabled: boolean) {
             ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
             : null;
       },
+      onPointerDown(event: PointerEvent<HTMLDivElement>) {
+        event.stopPropagation();
+      },
       onPointerMoveCapture(event: PointerEvent<HTMLDivElement>) {
         const start = slideBack.current;
         if (!start || start.pointerId !== event.pointerId || tray !== "revealed") return;
